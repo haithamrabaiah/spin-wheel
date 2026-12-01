@@ -12,7 +12,7 @@ const Rider = {
     this.map = new MapView($('#mapEl'));
     this.map.onClick(p => this.mapClick(p));
     root.onclick = e => this.click(e);
-    if (navigator.geolocation) navigator.geolocation.getCurrentPosition(p => { const loc = { lat: p.coords.latitude, lng: p.coords.longitude }; if (Maps.google || hav(loc, C0) < 40) { App.gps = loc; st.from = { name: 'موقعي الحالي', ...loc }; this.render(true); } }, () => { }, { timeout: 5000 });
+    if (navigator.geolocation) navigator.geolocation.getCurrentPosition(p => { const loc = { lat: p.coords.latitude, lng: p.coords.longitude }; if (Maps.mode !== 'draw' || hav(loc, C0) < 40) { App.gps = loc; st.from = { name: 'موقعي الحالي', ...loc }; this.render(true); } }, () => { }, { timeout: 5000 });
     this.render(true);
   },
   unmount() { this.map && this.map.destroy(); this.root.onclick = null; },

@@ -71,7 +71,7 @@ const Engine = {
     return false;
   },
   driveHuman(trip, cap, t) {
-    if (App.gps && Maps.google) return false; // الحركة من GPS الحقيقي
+    if (App.gps && Maps.mode !== 'draw') return false; // الحركة من GPS الحقيقي
     if (trip.status === 'accepted') {
       const key = trip.id + ':p'; if (trip.legKey !== key) { trip.legKey = key; trip.leg = null; this.plan(trip, cap, trip.from, key); return true; }
       if (trip.leg && (t - trip.leg.start) / trip.leg.dur < 1.05) { this.move(trip, cap, t); return true; }

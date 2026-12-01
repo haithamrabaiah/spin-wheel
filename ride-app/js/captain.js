@@ -11,7 +11,7 @@ const Captain = {
     this.map = new MapView($('#mapEl'));
     root.onclick = e => this.click(e);
     // موقع GPS حقيقي للكابتن عند تفعيل خرائط Google
-    if (Maps.google && navigator.geolocation) this.watch = navigator.geolocation.watchPosition(p => {
+    if (Maps.mode !== 'draw' && navigator.geolocation) this.watch = navigator.geolocation.watchPosition(p => {
       const loc = { lat: p.coords.latitude, lng: p.coords.longitude }; App.gps = loc;
       if (p.coords.heading != null && !isNaN(p.coords.heading)) loc.h = p.coords.heading;
       DB.tx(db => { const u = db.users.find(x => x.id === App.uid); if (!u) return; u.loc = loc; u.lastSeen = now(); db.trips.filter(t => t.captainId === u.id && ACTIVE.includes(t.status)).forEach(t => { t.capLoc = loc; if (t.status === 'ongoing' && t.lastGps) t.kmDone = r3((t.kmDone || 0) + hav(t.lastGps, loc)); t.lastGps = loc; }); });

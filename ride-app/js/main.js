@@ -17,6 +17,7 @@ const App = {
   App.uid = SS.get('mishwar.uid');
   const key = DB.data.settings.mapsKey || (window.MISHWAR_CONFIG && window.MISHWAR_CONFIG.googleMapsKey) || '';
   if (key) { $('#root').innerHTML = '<div class="boot"><div class="spin"></div></div>'; await Maps.load(key); }
+  if (!Maps.google) Maps.osm = !!window.L && (DB.data.settings.mapProvider || 'auto') !== 'draw';
   App.route();
   window.addEventListener('storage', e => { if (e.key !== DB.key) return; DB.reload(); const u = App.me(); if (App.uid && (!u || u.status !== 'active')) { toast('تم تسجيل خروجك', 'bad'); return App.logout(); } App.mod && App.mod.refresh && App.mod.refresh(); });
   setInterval(() => { try { Engine.tick(); App.mod && App.mod.tick && App.mod.tick(); } catch (err) { console.error(err); } }, 500);
