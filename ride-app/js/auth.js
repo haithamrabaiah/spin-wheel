@@ -32,7 +32,7 @@ const Auth = {
       const steps = ['البيانات', 'الصور', 'كلمة المرور'];
       const bar = `<div class="steps">${steps.map((n, i) => `<div class="stp ${i < s.step ? 'done' : i === s.step ? 'cur' : ''}"><i>${i < s.step ? ic('check', 18, 2.6) : i === 2 ? ic('key', 18) : i === 1 ? ic('upload', 18) : ic('user', 18)}</i><small>${n}</small></div>${i < 2 ? '<b class="ln"></b>' : ''}`).join('')}</div>`;
       let body = '';
-      if (s.step === 0) body = `<form id="f" class="form"><label for="nm">الاسم الكامل *</label><div class="inp"><input id="nm" required value="${esc(s.reg.name || '')}"></div>
+      if (s.step === 0) body = `<form id="f" class="form"><label for="nm">الاسم *</label><div class="inp"><input id="nm" required value="${esc(s.reg.name || '')}"></div>
         <label for="ph">رقم الهاتف *</label><div class="inp"><input id="ph" type="tel" dir="ltr" placeholder="07XXXXXXXX" required value="${esc(s.reg.phone || '')}"></div>
         <label for="cm">نوع السيارة وموديلها *</label><div class="inp"><input id="cm" required placeholder="مثال: كيا سيراتو 2019" value="${esc(s.reg.model || '')}"></div>
         <div class="two"><div><label for="cc">اللون *</label><div class="inp"><input id="cc" required value="${esc(s.reg.color || '')}"></div></div><div><label for="cp">رقم اللوحة *</label><div class="inp"><input id="cp" dir="ltr" required placeholder="12-34567" value="${esc(s.reg.plate || '')}"></div></div></div>
@@ -63,7 +63,7 @@ const Auth = {
   },
   otp(cb) { const prev = this.st.screen; this.st.otp = { code: String(1000 + Math.floor(Math.random() * 9000)), cb, prev }; this.go('otp'); },
   check(reg, pw2, role) {
-    if (!reg.name || reg.name.length < 3) return 'أدخل الاسم الكامل';
+    if (role === 'captain' ? !reg.name || reg.name.length < 2 : !reg.name || reg.name.length < 3) return role === 'captain' ? 'أدخل الاسم' : 'أدخل الاسم الكامل';
     if (!isPhone(reg.phone)) return 'رقم الهاتف غير صحيح، مثال: 0791234567';
     DB.reload(); this._act = '';
     if (DB.data.users.some(u => u.phone === reg.phone && u.status === 'banned')) return 'هذا الرقم محظور. تواصل مع الدعم.';
