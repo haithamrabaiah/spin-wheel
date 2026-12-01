@@ -32,7 +32,7 @@ const Engine = {
     }
     if (o) { trip.declined = [...(trip.declined || []), o.cid]; trip.offer = null; }
     const cands = DB.data.users.filter(u => isOnline(u) && !busy(u.id) && !(trip.declined || []).includes(u.id) && u.loc && hav(u.loc, trip.from) <= s.radiusKm && (u.wallet ?? 0) >= s.minCaptainBalance)
-      .sort((a, b) => (a.bot - b.bot) || hav(a.loc, trip.from) - hav(b.loc, trip.from));
+      .sort((a, b) => (!!a.bot - !!b.bot) || hav(a.loc, trip.from) - hav(b.loc, trip.from));
     const c = cands[0];
     if (!c) { if (trip.declined?.length) trip.declined = []; return !!o; }
     trip.offer = { cid: c.id, at: t + 2500 + Math.random() * 2500, exp: t + (c.bot ? 9000 : 20000) };
