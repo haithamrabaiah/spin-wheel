@@ -1,0 +1,201 @@
+/* ===== تطبيق الراكب ===== */
+const Rider = {
+  st: { tab: 'home', stage: 'home', from: null, to: null, pickFor: 'to', q: '', results: [], promo: '', pay: 'cash', route: null, sig: '' },
+  mount(root) {
+    this.root = root; const st = this.st; st.tab = 'home'; st.stage = 'home'; st.to = null;
+    const me = App.me();
+    st.from = st.from || { name: 'موقعي الحالي', ...(me.loc || jitter(C0, .6)) };
+    root.innerHTML = `<div class="shell"><div class="mapbox" id="mapEl"></div>
+      <div class="topov"><button class="icbtn fab" data-a="locate" aria-label="موقعي">${ic('crosshair', 22)}</button><div class="hello" id="hello"></div><button class="icbtn fab" data-a="notifs" aria-label="الإشعارات">${ic('bell', 22)}<i class="badge" id="nb" hidden></i></button></div>
+      <div class="panel" id="panel"></div><div class="page" id="page" hidden></div>
+      <nav class="tabbar">${[['home', 'home', 'الرئيسية'], ['trips', 'history', 'رحلاتي'], ['settings', 'settings', 'الإعدادات']].map(([k, i, n]) => `<button data-tab="${k}" class="${k === 'home' ? 'on' : ''}">${ic(i, 24)}<span>${n}</span></button>`).join('')}</nav></div>`;
+    this.map = new MapView($('#mapEl'));
+    this.map.onClick(p => this.mapClick(p));
+    root.onclick = e => this.click(e);
+    if (navigator.geolocation) navigator.geolocation.getCurrentPosition(p => { const loc = { lat: p.coords.latitude, lng: p.coords.longitude }; if (hav(loc, C0) < 40) { st.from = { name: 'موقعي الحالي', ...loc }; this.render(true); } }, () => { }, { timeout: 5000 });
+    this.render(true);
+  },
+  unmount() { this.map && this.map.destroy(); this.root.onclick = null; },
+  active() { const me = App.me(); return DB.data.trips.find(t => t.riderId === me.id && (ACTIVE.includes(t.status) || (t.status === 'completed' && !t.rated) || (t.status === 'cancelled' && !t.seen && t.cancelledBy !== 'rider'))); },
+  refresh() { this.render(); },
+  tick() { this.render(); },
+  render(force) {
+    const me = App.me(); if (!me) return; const st = this.st, t = this.active();
+    const unread = DB.data.notifs.filter(n => (n.target === 'all' || n.target === 'riders' || n.target === me.id) && n.at > (me.notifSeen || 0)).length;
+    const nb = $('#nb'); if (nb) { nb.hidden = !unread; nb.textContent = unread; }
+    $('#hello').textContent = `اهلاً بعودتك، ${me.name}`;
+    const sig = [st.tab, st.stage, t?.id, t?.status, t?.captainId, st.to?.lat, st.from?.lat, st.pay, st.promo, st.route?.km, st.results.length, me.wallet, me.points, DB.data.rev % 1 && 0].join('|');
+    this.drawMap(t);
+    if (st.tab !== 'home') { if (force || sig !== st.sig) { st.sig = sig; this.page(); } return; }
+    if (!force && sig === st.sig) { this.live(t); return; }
+    st.sig = sig; $('#page').hidden = true; $('#panel').hidden = false;
+    const P = $('#panel');
+    if (t) P.innerHTML = this.tripPanel(t, me);
+    else if (st.stage === 'search') P.innerHTML = this.searchPanel();
+    else if (st.stage === 'pick') P.innerHTML = `<div class="ph"><h3>${ic('pin', 20)} اضغط على الخريطة لتحديد ${st.pickFor === 'to' ? 'الوجهة' : 'نقطة الانطلاق'}</h3><p class="mute sm">يمكنك سحب الخريطة للتنقل</p><button class="btn ghost" data-a="back">إلغاء</button></div>`;
+    else if (st.stage === 'confirm') P.innerHTML = this.confirmPanel(me);
+    else P.innerHTML = this.homePanel(me);
+    this.bind(t);
+    this.live(t);
+  },
+  homePanel(me) {
+    const s = S(), near = DB.data.users.filter(u => isOnline(u) && !busy(u.id) && u.loc).map(u => hav(u.loc, this.st.from)).sort((a, b) => a - b)[0];
+    return `<h2 class="ttl">إلى أين تريد الذهاب يا ${esc(me.name)}؟</h2>
+    <div class="card svc"><div class="row between"><b>${esc(s.serviceName)}</b>${ic('car', 26)}</div><div class="row gap mute sm">${ic('gift', 18)} نقاط: <b class="lime-t num">${me.points || 0}</b></div>
+    <div class="tri sm3"><span class="chip2">${ic('clock', 17)} ${near != null ? etaMin(near * 1.3) + ' دقيقة' : 'لا يوجد'}</span><button class="chip2" data-a="pay">${ic('wallet', 17)} ${this.st.pay === 'wallet' ? 'المحفظة' : 'نقداً'}</button><span class="chip2 lime-t">${ic('gift', 17)} ${me.points || 0}</span></div></div>
+    <div class="card promo"><input id="promo" placeholder="كود الخصم" value="${esc(this.st.promo)}" autocomplete="off" dir="auto">${this.st.promo ? `<button class="lnk" data-a="clearPromo">إزالة</button>` : ''}</div>
+    <div class="two btns"><button class="btn outline" data-a="where">${ic('pin', 20)} إلى أين</button><button class="btn lime" data-a="noDest">اطلب الآن بدون وجهة</button></div>`;
+  },
+  searchPanel() {
+    const st = this.st;
+    return `<div class="ph"><div class="row gap"><button class="icbtn" data-a="back" aria-label="رجوع">${ic('chevR', 22)}</button><h3>حدد مشوارك</h3></div>
+    <div class="card route edit"><button class="rp ${st.pickFor === 'from' ? 'act' : ''}" data-a="editFrom"><i class="dot lime"></i><div><small class="mute">الانطلاق</small><b>${esc(st.from.name)}</b></div></button><button class="rp ${st.pickFor === 'to' ? 'act' : ''}" data-a="editTo"><i class="ico">${ic('pin', 18)}</i><div><small class="mute">الوجهة</small><b>${st.to ? esc(st.to.name) : '<span class="mute">اختر الوجهة</span>'}</b></div></button></div>
+    <div class="inp srch">${ic('search', 18)}<input id="q" placeholder="ابحث عن ${st.pickFor === 'to' ? 'وجهتك' : 'نقطة الانطلاق'}…" value="${esc(st.q)}" autocomplete="off"></div>
+    <ul class="res">${st.pickFor === 'from' ? `<li><button data-a="useMe"><i class="ico">${ic('crosshair', 18)}</i><span>موقعي الحالي</span></button></li>` : ''}<li><button data-a="pickMap"><i class="ico">${ic('map', 18)}</i><span>حدد على الخريطة</span></button></li>
+    ${st.results.map((p, i) => `<li><button data-res="${i}"><i class="ico">${ic('pin', 18)}</i><span>${esc(p.name)}</span>${p.lat != null ? `<small class="num mute">${roadKm(st.from, p).toFixed(1)} كم</small>` : ''}</button></li>`).join('')}</ul></div>`;
+  },
+  confirmPanel(me) {
+    const st = this.st, r = st.route;
+    if (!r) return `<div class="ph center"><div class="spin"></div><p class="mute">جاري حساب المسار…</p></div>`;
+    const promo = promoFor(st.promo, me), f = calcFare({ km: r.km, mins: S().perMin ? r.mins : 0, from: st.from, promo, rider: me });
+    return `<div class="ph"><div class="row gap"><button class="icbtn" data-a="where" aria-label="تعديل">${ic('chevR', 22)}</button><h3>تأكيد الرحلة</h3></div>
+    <div class="card route"><div class="rp"><i class="dot lime"></i><div><small class="mute">الانطلاق</small><b>${esc(st.from.name)}</b></div></div><div class="rp"><i class="ico">${ic('pin', 18)}</i><div><small class="mute">الوجهة</small><b>${esc(st.to.name)}</b></div></div></div>
+    <div class="tri"><div class="card st">${ic('route', 20)}<small>المسافة</small><b class="num">${r.km.toFixed(1)} كم</b></div><div class="card st">${ic('clock', 20)}<small>المدة</small><b class="num">${r.mins} دقيقة</b></div><button class="card st" data-a="pay">${ic('card', 20)}<small>الدفع</small><b>${st.pay === 'wallet' ? 'المحفظة' : 'نقداً'}</b></button></div>
+    ${promo?.err ? `<div class="alert bad">${esc(promo.err)}</div>` : ''}
+    ${fareRows(f)}
+    <p class="mute sm">السعر تقديري وقد يتغير حسب المسار الفعلي.${st.pay === 'wallet' ? ` رصيد محفظتك ${JOD(me.wallet || 0)}.` : ''}</p>
+    <button class="btn lime big" data-a="request"><span>اطلب ${esc(S().serviceName)}</span><b class="num">${JOD(f.total)}</b></button></div>`;
+  },
+  tripPanel(t, me) {
+    const c = U(t.captainId);
+    if (t.status === 'searching') return `<div class="ph center"><div class="radar"><i>${ic('car', 26, 2)}</i></div><h3>جاري البحث عن كابتن قريب…</h3><p class="mute">${esc(t.from.name)} ← ${t.to ? esc(t.to.name) : 'بدون وجهة'}</p><p class="mute sm num" id="lv"></p><button class="btn ghost red" data-a="cancel">إلغاء الطلب</button></div>`;
+    if (t.status === 'completed') return `<div class="ph"><div class="center"><div class="okc sm">${ic('check', 30, 2.6)}</div><h3>وصلت بالسلامة</h3><div class="price num">${JOD(t.fare.total)}</div><p class="mute sm">${t.pay === 'wallet' && t.cashDue > 0 ? `تم خصم ${JOD(t.fare.total - t.cashDue)} من المحفظة، والباقي ${JOD(t.cashDue)} نقداً` : t.pay === 'wallet' ? 'تم الدفع من المحفظة' : 'ادفع للكابتن نقداً'} • كسبت ${Math.floor(t.fare.total * S().pointsPerJod)} نقطة</p></div>
+      ${fareRows(t.fare)}<p class="center mute">قيّم رحلتك مع ${esc(c?.name || 'الكابتن')}</p>${stars(5, this.st.rate || 0)}<button class="btn lime" data-a="rate">إرسال التقييم</button><button class="btn ghost" data-a="skipRate">تخطي</button></div>`;
+    if (t.status === 'cancelled') return `<div class="ph center"><div class="okc sm bad">${ic('x', 30, 2.6)}</div><h3>تم إلغاء الرحلة</h3><p class="mute">${esc(t.cancelNote || (t.cancelledBy === 'captain' ? 'ألغى الكابتن الرحلة، يمكنك الطلب مجدداً.' : 'ألغيت من قبل ' + (t.cancelledBy === 'admin' ? 'الإدارة' : 'النظام')))}</p><button class="btn lime" data-a="seen">حسناً</button></div>`;
+    const title = { accepted: 'الكابتن في الطريق إليك', arrived: 'الكابتن وصل، بانتظارك', ongoing: t.to?.open || !t.to ? 'رحلة بدون وجهة • العداد يعمل' : 'في الطريق إلى وجهتك' }[t.status];
+    return `<div class="ph"><div class="row between"><div class="row gap"><div class="av lg">${esc((c?.name || '?')[0])}</div><div><b class="nm">${esc(c?.name || '')}</b><div class="mute sm">★ ${c?.rating || 5} • ${esc(c?.car?.model || '')} ${esc(c?.car?.color || '')}</div></div></div><div class="row gap"><button class="icbtn round lime-t" data-a="call" aria-label="اتصال">${ic('phone', 22)}</button><button class="icbtn round" data-a="chat" aria-label="محادثة">${ic('msg', 22)}</button></div></div>
+    <div class="row between plate-row"><span class="plate num">${esc(c?.car?.plate || '')}</span><span class="mute sm">رمز الرحلة: <b class="num">${t.pin}</b></span></div>
+    <div class="status">${title}</div><div class="row between"><span class="mute" id="lv"></span><b class="num" id="lv2"></b></div>
+    <div class="card route"><div class="rp"><i class="dot lime"></i><div><small class="mute">الانطلاق</small><b>${esc(t.from.name)}</b></div></div><div class="rp"><i class="ico">${ic('pin', 18)}</i><div><small class="mute">الوجهة</small><b>${t.to ? esc(t.to.name) : 'بدون وجهة'}</b></div></div></div>
+    <div class="two"><button class="btn ghost" data-a="share">${ic('share', 18)} مشاركة الرحلة</button>${t.status === 'ongoing' ? `<button class="btn ghost red" data-a="sos">طوارئ</button>` : `<button class="btn ghost red" data-a="cancel">إلغاء الرحلة</button>`}</div></div>`;
+  },
+  live(t) {
+    const a = $('#lv'), b = $('#lv2'); if (!a || !t) return;
+    if (t.status === 'searching') { a.textContent = `مضى ${Math.round((now() - t.createdAt) / 1000)} ثانية`; return; }
+    if (t.status === 'accepted' && t.capLoc) { const km = roadKm(t.capLoc, t.from); a.textContent = `يبعد ${km.toFixed(1)} كم`; b.textContent = `${etaMin(km)} دقيقة`; }
+    if (t.status === 'arrived') { a.textContent = 'الكابتن ينتظرك منذ'; b.textContent = `${Math.round((now() - t.arrivedAt) / 1000)} ث`; }
+    if (t.status === 'ongoing') { if (t.to) { const km = t.capLoc ? roadKm(t.capLoc, t.to) : 0; a.textContent = `متبقي ${km.toFixed(1)} كم`; b.textContent = `${etaMin(km)} دقيقة`; } else { a.textContent = `قطعت ${(t.kmDone || 0).toFixed(2)} كم`; b.textContent = JOD(calcFare({ km: t.kmDone || 0, from: t.from }).total); } }
+  },
+  drawMap(t) {
+    const m = this.map, st = this.st; if (!m) return;
+    const bottom = ($('#panel')?.offsetHeight || 300) + 70;
+    const caps = st.tab === 'home' && (!t || t.status === 'searching') ? DB.data.users.filter(u => isOnline(u) && !busy(u.id) && u.loc && hav(u.loc, st.from) < 6) : [];
+    caps.forEach(u => m.set('cap' + u.id, u.loc, 'carIdle')); m.keep('cap', caps.map(u => 'cap' + u.id));
+    if (t && ACTIVE.includes(t.status)) {
+      m.set('from', t.from, 'pickup'); m.set('to', t.to, 'drop'); m.del('me');
+      if (t.capLoc && t.status !== 'searching') m.set('car', t.capLoc, 'car'); else m.del('car');
+      const key = t.id + t.status + (t.leg ? t.leg.start : '');
+      if (this.lk !== key) { this.lk = key; if (t.leg) m.line('r', t.leg.path, 'route'); else if (t.to) Geo.route(t.from, t.to).then(r => m.line('r', r.path, 'route')); else m.unline('r'); }
+      m.fit([t.status === 'ongoing' ? null : t.from, t.to, t.capLoc], { bottom });
+    } else {
+      this.lk = null; m.del('car');
+      if (st.stage === 'confirm' && st.to) { m.set('from', st.from, 'pickup'); m.set('to', st.to, 'drop'); m.del('me'); if (st.route && this.rk !== st.route) { this.rk = st.route; m.line('r', st.route.path); } m.fit([st.from, st.to], { bottom }); }
+      else { m.del('from'); m.del('to'); m.unline('r'); this.rk = null; m.set('me', st.from, 'me'); if (st.stage === 'pick' && st.to) m.set('to', st.to, 'drop'); m.fit([st.from], { bottom, minKm: 1.6 }); }
+    }
+  },
+  bind(t) {
+    const q = $('#q');
+    if (q) { q.focus(); q.setSelectionRange(q.value.length, q.value.length); let tm; q.oninput = () => { this.st.q = q.value; clearTimeout(tm); tm = setTimeout(() => this.doSearch(), 250); }; if (!this.st.results.length) this.doSearch(); }
+    const pr = $('#promo'); if (pr) pr.onchange = () => { this.st.promo = pr.value.trim().toUpperCase(); const p = promoFor(this.st.promo, App.me()); if (p?.err) toast(p.err, 'bad'); else if (p) toast('تم تطبيق كود الخصم ' + p.code, 'ok'); this.render(true); };
+    $$('[data-star]', this.root).forEach(b => b.onclick = () => { this.st.rate = +b.dataset.star; this.render(true); });
+  },
+  async doSearch() { const r = await Geo.search(this.st.q); this.st.results = r; if (this.st.stage === 'search') { const pos = $('#q')?.selectionStart; this.render(true); const q = $('#q'); if (q && pos != null) q.setSelectionRange(pos, pos); } },
+  async choose(p) {
+    const st = this.st; try { p = await Geo.resolve(p); } catch (e) { return toast('تعذر تحديد المكان', 'bad'); }
+    if (st.pickFor === 'from') { st.from = p; st.pickFor = 'to'; st.q = ''; st.stage = st.to ? 'confirm' : 'search'; }
+    else { st.to = p; st.stage = 'confirm'; }
+    if (st.stage === 'confirm') { if (hav(st.from, st.to) < 0.15) { toast('الوجهة قريبة جداً من نقطة الانطلاق', 'bad'); st.to = null; st.stage = 'search'; return this.render(true); } st.route = null; this.render(true); st.route = await Geo.route(st.from, st.to); }
+    this.render(true);
+  },
+  async mapClick(p) {
+    const st = this.st; if (this.active() || st.tab !== 'home') return;
+    if (st.stage === 'home') { st.pickFor = 'to'; }
+    if (!['home', 'pick', 'search', 'confirm'].includes(st.stage)) return;
+    const name = await Geo.reverse(p); this.choose({ name, ...p });
+  },
+  page() {
+    const me = App.me(), st = this.st, P = $('#page'); $('#panel').hidden = true; P.hidden = false;
+    if (st.tab === 'trips') {
+      const list = DB.data.trips.filter(t => t.riderId === me.id && !ACTIVE.includes(t.status));
+      P.innerHTML = `<h1 class="pt">الرحلات السابقة</h1>${list.map(t => `<button class="card tripc" data-trip="${t.id}"><div class="row between"><span class="mute sm">${arDate(t.createdAt)}</span><b class="num lime-t">${JOD(t.fare?.total || 0)}</b></div><div class="row gap">${ic('car', 18)}<span class="ell">${t.to ? esc(t.to.name) : 'بدون وجهة'}</span></div><span class="mute sm">${STATUS[t.status][0]}</span></button>`).join('') || '<div class="empty">' + ic('history', 40) + '<p>لا توجد رحلات بعد</p></div>'}`;
+    } else {
+      const s = S(), canRedeem = (me.points || 0) >= s.minRedeem;
+      P.innerHTML = `<h1 class="pt">الإعدادات</h1>
+      <div class="card row gap"><div class="av lg">${esc(me.name[0])}</div><div class="grow"><b>${esc(me.name)}</b><div class="num mute">${esc(me.phone)}</div></div><button class="icbtn" data-a="editName" aria-label="تعديل">${ic('edit', 20)}</button></div>
+      <div class="two"><div class="card st"><small>رصيد المحفظة</small><b class="num ${me.wallet < 0 ? 'red-t' : ''}">${JOD(me.wallet || 0)}</b><button class="lnk" data-a="topup">طلب شحن</button></div><div class="card st"><small>نقاط الولاء</small><b class="num lime-t">${me.points || 0}</b><button class="lnk" data-a="redeem" ${canRedeem ? '' : 'disabled'}>${canRedeem ? 'استبدال بـ ' + JOD(me.points * s.pointValue) : `تحتاج ${s.minRedeem} نقطة للاستبدال`}</button></div></div>
+      <div class="menu">${[['notifs', 'bell', 'الإشعارات'], ['wtx', 'wallet', 'حركات المحفظة'], ['support', 'inbox', 'تواصل مع الدعم'], ['pass', 'key', 'تغيير كلمة المرور']].map(([a, i, n]) => `<button data-a="${a}">${ic(i, 20)}<span>${n}</span>${ic('chevL', 18)}</button>`).join('')}<button data-a="logout" class="red-t">${ic('logout', 20)}<span>تسجيل الخروج</span></button></div>`;
+    }
+  },
+  async click(e) {
+    const tb = e.target.closest('[data-tab]'); if (tb) { this.st.tab = tb.dataset.tab; $$('.tabbar button').forEach(b => b.classList.toggle('on', b === tb)); return this.render(true); }
+    const tr = e.target.closest('[data-trip]'); if (tr) { const t = DB.data.trips.find(x => x.id === tr.dataset.trip); return sheet(tripDetails(t), { title: 'تفاصيل الرحلة' }); }
+    const rs = e.target.closest('[data-res]'); if (rs) return this.choose(this.st.results[+rs.dataset.res]);
+    const b = e.target.closest('[data-a]'); if (!b || b.closest('#sheetM')) return;
+    const a = b.dataset.a, st = this.st, me = App.me(), t = this.active();
+    const A = {
+      locate: () => { st.from = { name: 'موقعي الحالي', ...(st.from.name === 'موقعي الحالي' ? st.from : jitter(C0, .5)) }; this.map.hold = 0; this.render(true); },
+      where: () => { st.stage = 'search'; st.pickFor = 'to'; st.q = ''; st.results = []; this.render(true); },
+      back: () => { st.stage = st.stage === 'pick' ? 'search' : 'home'; if (st.stage === 'home') st.to = null; this.render(true); },
+      editFrom: () => { st.pickFor = 'from'; st.q = ''; st.results = []; this.render(true); },
+      editTo: () => { st.pickFor = 'to'; st.q = ''; st.results = []; this.render(true); },
+      useMe: () => this.choose({ name: 'موقعي الحالي', ...jitter(C0, .4) }),
+      pickMap: () => { st.stage = 'pick'; this.render(true); },
+      pay: () => { st.pay = st.pay === 'cash' ? 'wallet' : 'cash'; if (st.pay === 'wallet' && (me.wallet || 0) <= 0) toast('رصيد محفظتك صفر، سيتم الدفع نقداً للمبلغ المتبقي'); this.render(true); },
+      clearPromo: () => { st.promo = ''; this.render(true); },
+      noDest: () => this.request(null),
+      request: () => this.request(st.to),
+      cancel: async () => { const fee = ['accepted', 'arrived'].includes(t.status) ? S().riderCancelFee : 0; if (await ask('إلغاء الرحلة؟', fee ? `سيتم احتساب رسوم إلغاء ${JOD(fee)} لأن الكابتن قبل طلبك.` : 'لن يتم احتساب أي رسوم.', 'نعم، ألغِ الرحلة', true)) { DB.tx(db => Engine.cancelIn(db, db.trips.find(x => x.id === t.id), 'rider')); toast('تم إلغاء الرحلة'); st.stage = 'home'; st.to = null; this.render(true); } },
+      call: () => callInfo(U(t.captainId)), chat: () => chat(t, 'rider'),
+      share: async () => { const c = U(t.captainId); const txt = `أنا برحلة مع مشوار: الكابتن ${c?.name} • ${c?.car?.model} • لوحة ${c?.car?.plate}. من ${t.from.name} إلى ${t.to ? t.to.name : 'بدون وجهة'}`; try { await navigator.clipboard.writeText(txt); toast('تم نسخ تفاصيل الرحلة', 'ok'); } catch (err) { sheet(`<p>${esc(txt)}</p>`, { title: 'مشاركة الرحلة' }); } },
+      sos: () => sheet(`<p>في حالة الطوارئ اتصل بالرقم <b class="num">911</b> (الدفاع المدني والأمن العام).</p><a class="btn red" href="tel:911">${ic('phone', 18)} اتصل بـ 911</a><p class="mute sm">رقم الرحلة: <span class="num">${t.id}</span> • لوحة السيارة: <span class="num">${esc(U(t.captainId)?.car?.plate || '')}</span></p>`, { title: 'طوارئ' }),
+      rate: () => { const r = st.rate || 5; DB.tx(db => { const tr = db.trips.find(x => x.id === t.id); tr.rated = true; tr.riderRating = r; const c = db.users.find(u => u.id === tr.captainId); if (c) c.rating = r3(((c.rating || 5) * 9 + r) / 10); }); st.rate = 0; st.stage = 'home'; st.from = { name: t.to.name, lat: t.to.lat, lng: t.to.lng }; st.to = null; st.promo = ''; toast('شكراً لتقييمك', 'ok'); this.render(true); },
+      skipRate: () => { DB.tx(db => { db.trips.find(x => x.id === t.id).rated = true; }); st.stage = 'home'; st.to = null; this.render(true); },
+      seen: () => { DB.tx(db => { db.trips.find(x => x.id === t.id).seen = true; }); st.stage = 'home'; this.render(true); },
+      notifs: () => { const L = DB.data.notifs.filter(n => n.target === 'all' || n.target === 'riders' || n.target === me.id); sheet(L.map(n => `<div class="card nt"><b>${esc(n.title)}</b><p>${esc(n.body)}</p><small class="mute">${ago(n.at)}</small></div>`).join('') || '<div class="empty">لا توجد إشعارات</div>', { title: 'الإشعارات' }); DB.tx(db => { db.users.find(u => u.id === me.id).notifSeen = now(); }); },
+      wtx: () => sheet(DB.data.tx.filter(x => x.userId === me.id).map(x => `<div class="li"><div><b>${esc(x.note)}</b><small class="mute">${arDate(x.at)}</small></div><b class="num ${x.amount >= 0 ? 'green-t' : ''}">${x.amount >= 0 ? '+' : ''}${n3(x.amount)}</b></div>`).join('') || '<div class="empty">لا توجد حركات</div>', { title: 'حركات المحفظة' }),
+      topup: () => topupForm(me), support: () => supportForm(me), pass: () => passForm(me), editName: () => nameForm(me),
+      redeem: async () => { const s = S(), v = r3(me.points * s.pointValue); if (await ask('استبدال النقاط', `سيتم تحويل ${me.points} نقطة إلى ${JOD(v)} في محفظتك.`, 'استبدال')) { DB.tx(db => { const u = db.users.find(x => x.id === me.id); u.wallet = r3((u.wallet || 0) + v); addTx(db, u.id, v, `استبدال ${u.points} نقطة`); u.points = 0; }); toast('تمت إضافة الرصيد', 'ok'); this.render(true); } },
+      logout: () => App.logout(),
+    };
+    A[a] && A[a]();
+  },
+  request(to) {
+    const me = App.me(), st = this.st;
+    if (this.active()) return;
+    if (st.pay === 'wallet' && (me.wallet || 0) < 0) return toast('رصيد محفظتك سالب، اختر الدفع نقداً', 'bad');
+    const promo = promoFor(st.promo, me); if (promo?.err) return toast(promo.err, 'bad');
+    const r = to ? st.route : null, km = r ? r.km : 0, mins = r ? r.mins : 0;
+    const est = { ...calcFare({ km, mins: S().perMin ? mins : 0, from: st.from, promo, rider: me }), km, mins };
+    DB.tx(db => db.trips.unshift({ id: uid(), riderId: me.id, captainId: null, ownerTab: App.tab, from: { ...st.from }, to: to ? { name: to.name, lat: to.lat, lng: to.lng } : null, status: 'searching', pay: st.pay, promoId: promo?.id || null, est, fare: null, pin: String(1000 + Math.floor(Math.random() * 9000)), createdAt: now(), declined: [], chat: [] }));
+    st.stage = 'home'; this.render(true);
+  },
+};
+
+/* نماذج مشتركة بين الراكب والكابتن */
+function topupForm(me) {
+  const s = sheet(`<p class="mute">أرسل المبلغ عبر كليك (CliQ) أو المحافظ الإلكترونية ثم أدخل رقم الحوالة، وسيتم إضافة الرصيد بعد موافقة الإدارة.</p><form id="tf" class="form"><label for="ta">المبلغ (د.أ)</label><div class="inp"><input id="ta" type="number" step="0.5" min="1" max="${S().topupLimit}" required dir="ltr"></div><small class="mute">الحد الأقصى لكل عملية: ${JOD(S().topupLimit)}</small><label for="tm">طريقة الدفع</label><div class="inp"><select id="tm"><option>كليك CliQ</option><option>زين كاش</option><option>أورنج موني</option><option>نقداً لدى المكتب</option></select></div><label for="tr">رقم الحوالة / المرجع</label><div class="inp"><input id="tr" required dir="ltr"></div><button class="btn lime">إرسال الطلب</button></form>`, { title: 'طلب شحن المحفظة' });
+  $('#tf').onsubmit = e => { e.preventDefault(); const a = +$('#ta').value; if (a <= 0 || a > S().topupLimit) return toast('المبلغ خارج الحد المسموح', 'bad'); if ((me.wallet || 0) + a > S().maxWallet) return toast('سيتجاوز الرصيد الحد الأقصى للمحفظة', 'bad'); DB.tx(db => db.topups.unshift({ id: uid(), userId: me.id, amount: a, method: $('#tm').value, ref: $('#tr').value.trim(), at: now(), status: 'pending' })); s.close(); toast('تم إرسال طلب الشحن للإدارة', 'ok'); };
+}
+function supportForm(me) {
+  const mine = DB.data.inbox.filter(m => m.userId === me.id);
+  const s = sheet(`${mine.map(m => `<div class="card nt"><p>${esc(m.text)}</p><small class="mute">${ago(m.at)}</small>${m.reply ? `<div class="reply"><b>الدعم:</b> ${esc(m.reply)}</div>` : ''}</div>`).join('')}<form id="sf" class="form"><label for="st">رسالتك</label><textarea id="st" required rows="4"></textarea><button class="btn lime">إرسال</button></form>`, { title: 'تواصل مع الدعم' });
+  $('#sf').onsubmit = e => { e.preventDefault(); DB.tx(db => db.inbox.unshift({ id: uid(), userId: me.id, text: $('#st').value.trim(), at: now(), read: false })); s.close(); toast('تم إرسال رسالتك للدعم', 'ok'); };
+}
+function passForm(me) {
+  const s = sheet(`<form id="pf" class="form"><label for="p0">كلمة المرور الحالية</label><div class="inp"><input id="p0" type="password" dir="ltr" required></div><label for="p1">كلمة المرور الجديدة</label><div class="inp"><input id="p1" type="password" dir="ltr" minlength="6" required></div><button class="btn lime">حفظ</button></form>`, { title: 'تغيير كلمة المرور' });
+  $('#pf').onsubmit = e => { e.preventDefault(); if ($('#p0').value !== U(me.id).pass) return toast('كلمة المرور الحالية غير صحيحة', 'bad'); DB.tx(db => { db.users.find(u => u.id === me.id).pass = $('#p1').value; }); s.close(); toast('تم تغيير كلمة المرور', 'ok'); };
+}
+function nameForm(me) {
+  const s = sheet(`<form id="nf" class="form"><label for="n0">الاسم</label><div class="inp"><input id="n0" value="${esc(me.name)}" required></div><button class="btn lime">حفظ</button></form>`, { title: 'تعديل الاسم' });
+  $('#nf').onsubmit = e => { e.preventDefault(); DB.tx(db => { db.users.find(u => u.id === me.id).name = $('#n0').value.trim(); }); s.close(); App.mod.render(true); };
+}

@@ -1,0 +1,93 @@
+/* ===== تسجيل الدخول، تسجيل راكب/كابتن، استعادة كلمة المرور ===== */
+const Auth = {
+  st: { screen: 'login', step: 0, reg: {}, docs: {}, err: '', otp: null },
+  mount(root) { this.root = root; this.render(); },
+  go(screen, extra = {}) { Object.assign(this.st, { screen, err: '', step: 0 }, extra); this.render(); },
+  lockKey: p => 'mishwar.lock.' + p,
+  render() {
+    const s = this.st, r = this.root;
+    const back = `<button class="icbtn back" data-a="login" aria-label="رجوع">${ic('chevL', 22)}</button>`;
+    const err = s.err ? `<div class="alert bad">${esc(s.err)}</div>` : '';
+    if (s.screen === 'login') {
+      r.innerHTML = `<div class="auth"><div class="logo">${ic('car', 30, 2)}</div><h1>مرحبًا بعودتك</h1><p class="mute">سجّل الدخول برقم هاتفك وكلمة المرور</p>${err}
+      <form id="f" class="form"><label for="ph">رقم الهاتف</label><div class="inp">${ic('phone', 18)}<input id="ph" type="tel" inputmode="tel" dir="ltr" placeholder="07XXXXXXXX" value="${esc(s.reg.phone || '')}" autocomplete="tel" required></div>
+      <div class="row between"><label for="pw">كلمة المرور</label><button type="button" class="lnk" data-a="forgot">نسيت كلمة المرور؟</button></div>
+      <div class="inp">${ic('lock', 18)}<input id="pw" type="password" dir="ltr" placeholder="••••••" autocomplete="current-password" required></div>
+      <button class="btn lime">تسجيل الدخول</button></form>
+      <p class="mute center or">أو أنشئ حسابًا جديدًا</p>
+      <button class="regc" data-a="regRider"><span class="sq lime">${ic('nav', 24)}</span><span><b>تسجيل كراكب</b><small>احصل على رحلاتك</small></span></button>
+      <button class="regc" data-a="regCaptain"><span class="sq">${ic('car', 24)}</span><span><b>تسجيل ككابتن</b><small>قُد واكسب معنا</small></span></button>
+      <button class="lnk adm" data-a="adminHint">${ic('shield', 16)} دخول الإدارة</button>
+      <details class="demo"><summary>حسابات تجريبية</summary><div class="num">راكب: 0791111111<br>كابتن: 0792222222<br>إدارة: 0790000000<br>كلمة المرور للجميع: 123456</div><small class="mute">افتح تبويبين: واحد راكب وواحد كابتن لتجربة الطلب الحي بينهما.</small></details></div>`;
+      $('#f').onsubmit = e => { e.preventDefault(); this.login($('#ph').value, $('#pw').value); };
+    } else if (s.screen === 'rider') {
+      r.innerHTML = `<div class="auth">${back}<h1>حساب راكب جديد</h1><p class="mute">خطوة واحدة وبتكون جاهز</p>${err}
+      <form id="f" class="form"><label for="nm">الاسم الكامل *</label><div class="inp">${ic('user', 18)}<input id="nm" required value="${esc(s.reg.name || '')}" autocomplete="name"></div>
+      <label for="ph">رقم الهاتف *</label><div class="inp">${ic('phone', 18)}<input id="ph" type="tel" dir="ltr" placeholder="07XXXXXXXX" required value="${esc(s.reg.phone || '')}"></div>
+      <label for="pw">كلمة المرور *</label><div class="inp">${ic('lock', 18)}<input id="pw" type="password" dir="ltr" required minlength="6"></div>
+      <label for="pw2">تأكيد كلمة المرور *</label><div class="inp">${ic('lock', 18)}<input id="pw2" type="password" dir="ltr" required></div>
+      <p class="mute sm">كلمة المرور يجب أن تكون 6 أحرف على الأقل</p><button class="btn lime">متابعة</button></form></div>`;
+      $('#f').onsubmit = e => { e.preventDefault(); const reg = { name: $('#nm').value.trim(), phone: normPhone($('#ph').value), pass: $('#pw').value }; s.reg = reg; const er = this.check(reg, $('#pw2').value, 'rider'); if (er) return this.go('rider', { err: er }); this.otp(() => { DB.tx(db => { db.users.push({ id: uid(), role: 'rider', name: reg.name, phone: reg.phone, pass: reg.pass, status: 'active', wallet: 0, points: 0, rating: 5, createdAt: now() }); }); toast('تم إنشاء حسابك بنجاح', 'ok'); this.login(reg.phone, reg.pass); }); };
+    } else if (s.screen === 'captain') {
+      const steps = ['البيانات', 'الصور', 'كلمة المرور'];
+      const bar = `<div class="steps">${steps.map((n, i) => `<div class="stp ${i < s.step ? 'done' : i === s.step ? 'cur' : ''}"><i>${i < s.step ? ic('check', 18, 2.6) : i === 2 ? ic('key', 18) : i === 1 ? ic('upload', 18) : ic('user', 18)}</i><small>${n}</small></div>${i < 2 ? '<b class="ln"></b>' : ''}`).join('')}</div>`;
+      let body = '';
+      if (s.step === 0) body = `<form id="f" class="form"><label for="nm">الاسم الكامل *</label><div class="inp"><input id="nm" required value="${esc(s.reg.name || '')}"></div>
+        <label for="ph">رقم الهاتف *</label><div class="inp"><input id="ph" type="tel" dir="ltr" placeholder="07XXXXXXXX" required value="${esc(s.reg.phone || '')}"></div>
+        <label for="cm">نوع السيارة وموديلها *</label><div class="inp"><input id="cm" required placeholder="مثال: كيا سيراتو 2019" value="${esc(s.reg.model || '')}"></div>
+        <div class="two"><div><label for="cc">اللون *</label><div class="inp"><input id="cc" required value="${esc(s.reg.color || '')}"></div></div><div><label for="cp">رقم اللوحة *</label><div class="inp"><input id="cp" dir="ltr" required placeholder="12-34567" value="${esc(s.reg.plate || '')}"></div></div></div>
+        <button class="btn lime">التالي</button></form>`;
+      if (s.step === 1) { const D = [['photo', 'صورة شخصية'], ['license', 'رخصة القيادة'], ['carLicense', 'رخصة السيارة'], ['car', 'صورة السيارة']]; body = `<p class="mute">ارفع صور واضحة للوثائق التالية</p><div class="docs">${D.map(([k, n]) => `<label class="doc ${s.docs[k] ? 'ok' : ''}">${s.docs[k] ? `<img src="${s.docs[k]}" alt="">` : ic('upload', 26)}<span>${n}</span><input type="file" accept="image/*" data-doc="${k}" hidden></label>`).join('')}</div><button class="btn lime" data-a="docsNext">التالي</button>`; }
+      if (s.step === 2) body = `<div class="center keyic">${ic('key', 30)}</div><h3 class="center">أنشئ كلمة المرور</h3><p class="mute center">هذه هي الخطوة الأخيرة لإكمال حسابك</p>${err}<form id="f" class="form"><label for="pw">كلمة المرور *</label><div class="inp">${ic('lock', 18)}<input id="pw" type="password" dir="ltr" required></div><label for="pw2">تأكيد كلمة المرور *</label><div class="inp">${ic('lock', 18)}<input id="pw2" type="password" dir="ltr" required></div><p class="mute sm">كلمة المرور يجب أن تكون 6 أحرف على الأقل</p><button class="btn lime">إرسال الطلب</button></form>`;
+      r.innerHTML = `<div class="auth"><div class="row"><button class="icbtn back" data-a="${s.step ? 'capBack' : 'login'}">${ic('chevL', 22)}</button><h2>أكمل تسجيلك</h2></div>${bar}${s.step < 2 ? err : ''}${body}</div>`;
+      if (s.step === 0) $('#f').onsubmit = e => { e.preventDefault(); Object.assign(s.reg, { name: $('#nm').value.trim(), phone: normPhone($('#ph').value), model: $('#cm').value.trim(), color: $('#cc').value.trim(), plate: $('#cp').value.trim() }); const er = this.check(s.reg, null, 'captain'); if (er) return this.go('captain', { err: er, step: 0 }); this.otp(() => this.go('captain', { step: 1 })); };
+      if (s.step === 1) $$('[data-doc]').forEach(i => i.onchange = async () => { if (!i.files[0]) return; try { s.docs[i.dataset.doc] = await readImage(i.files[0]); this.render(); } catch (e) { toast('تعذر قراءة الصورة', 'bad'); } });
+      if (s.step === 2) $('#f').onsubmit = e => { e.preventDefault(); const pw = $('#pw').value; if (pw.length < 6) return this.go('captain', { step: 2, err: 'كلمة المرور يجب أن تكون 6 أحرف على الأقل' }); if (pw !== $('#pw2').value) return this.go('captain', { step: 2, err: 'كلمتا المرور غير متطابقتين' }); const g = s.reg; DB.tx(db => { db.users.push({ id: uid(), role: 'captain', name: g.name, phone: g.phone, pass: pw, status: 'pending', wallet: 0, rating: 5, car: { model: g.model, color: g.color, plate: g.plate }, docs: { ...s.docs }, sessions: [], createdAt: now() }); }); this.go('sent'); };
+    } else if (s.screen === 'sent') {
+      r.innerHTML = `<div class="auth done"><div class="okc">${ic('check', 40, 2.6)}</div><h1>تم إرسال طلبك</h1><p class="mute">سنقوم بمراجعة طلبك وسيتم تفعيل حسابك عند الموافقة.</p><button class="btn lime" data-a="login">متابعة</button></div>`;
+      s.reg = {}; s.docs = {};
+    } else if (s.screen === 'forgot') {
+      r.innerHTML = `<div class="auth">${back}<div class="sqi">${ic('key', 30)}</div><h1>استعادة كلمة المرور</h1><p class="mute">أدخل رقم هاتفك وسنتحقق منه برمز</p>${err}<form id="f" class="form"><label for="ph">رقم الهاتف</label><div class="inp">${ic('phone', 18)}<input id="ph" type="tel" dir="ltr" placeholder="07XXXXXXXX" required></div><button class="btn lime">إرسال رمز التحقق</button></form></div>`;
+      $('#f').onsubmit = e => { e.preventDefault(); const p = normPhone($('#ph').value); const u = byPhone(p); if (!u || u.role === 'admin') return this.go('forgot', { err: 'لا يوجد حساب بهذا الرقم' }); this.otp(() => { DB.tx(db => db.resets.unshift({ id: uid(), phone: p, role: u.role, at: now(), status: 'pending' })); this.go('resetSent'); }); };
+    } else if (s.screen === 'resetSent') {
+      r.innerHTML = `<div class="auth">${back}<div class="sqi lime">${ic('checkCircle', 32)}</div><h1 class="center">تم التحقق</h1><p class="mute center">طلب إعادة التعيين قيد المعالجة</p><div class="sqi lime">${ic('checkCircle', 32)}</div><h3 class="center">تم التحقق من رقمك</h3><p class="mute center">تم إرسال طلب إعادة تعيين كلمة المرور إلى الدعم وسيتم التواصل معك قريباً.</p><button class="btn lime" data-a="login">العودة لتسجيل الدخول</button></div>`;
+    } else if (s.screen === 'otp') {
+      r.innerHTML = `<div class="auth">${back}<div class="sqi">${ic('msg', 30)}</div><h1>رمز التحقق</h1><p class="mute">أرسلنا رمزاً من 4 أرقام إلى رقمك</p>${err}<form id="f" class="form"><div class="otp">${[0, 1, 2, 3].map(i => `<input inputmode="numeric" maxlength="1" data-o="${i}" dir="ltr" aria-label="رقم ${i + 1}">`).join('')}</div><button class="btn lime">تحقق</button><p class="mute sm center">نسخة تجريبية: الرمز هو <b class="num lime-t">${s.otp.code}</b></p></form></div>`;
+      const ins = $$('[data-o]'); ins[0].focus();
+      ins.forEach((i, k) => { i.oninput = () => { i.value = i.value.replace(/\D/g, ''); if (i.value && ins[k + 1]) ins[k + 1].focus(); }; i.onkeydown = e => { if (e.key === 'Backspace' && !i.value && ins[k - 1]) ins[k - 1].focus(); }; });
+      $('#f').onsubmit = e => { e.preventDefault(); const v = ins.map(i => i.value).join(''); if (v !== s.otp.code) { s.err = 'الرمز غير صحيح'; return this.render(); } const cb = s.otp.cb; s.err = ''; cb(); };
+    }
+    $$('[data-a]', r).forEach(b => b.onclick = e => { e.preventDefault(); this.act(b.dataset.a); });
+  },
+  otp(cb) { const prev = this.st.screen; this.st.otp = { code: String(1000 + Math.floor(Math.random() * 9000)), cb, prev }; this.go('otp'); },
+  check(reg, pw2, role) {
+    if (!reg.name || reg.name.length < 3) return 'أدخل الاسم الكامل';
+    if (!isPhone(reg.phone)) return 'رقم الهاتف غير صحيح، مثال: 0791234567';
+    if (byPhone(reg.phone, role)) return 'هذا الرقم مسجل مسبقاً';
+    if (DB.data.users.some(u => u.phone === reg.phone && u.status === 'banned')) return 'هذا الرقم محظور';
+    if (pw2 !== null) { if ((reg.pass || '').length < 6) return 'كلمة المرور يجب أن تكون 6 أحرف على الأقل'; if (reg.pass !== pw2) return 'كلمتا المرور غير متطابقتين'; }
+    return '';
+  },
+  act(a) {
+    const s = this.st;
+    if (a === 'login') return this.go('login');
+    if (a === 'regRider') return this.go('rider', { reg: {} });
+    if (a === 'regCaptain') return this.go('captain', { reg: {}, docs: {} });
+    if (a === 'forgot') return this.go('forgot');
+    if (a === 'capBack') { s.step--; s.err = ''; return this.render(); }
+    if (a === 'docsNext') { if (Object.keys(s.docs).length < 4) { s.err = 'يرجى رفع جميع الصور المطلوبة'; return this.render(); } s.err = ''; s.step = 2; return this.render(); }
+    if (a === 'adminHint') { $('#ph').value = '0790000000'; $('#pw').focus(); toast('أدخل كلمة مرور حساب الإدارة'); }
+  },
+  login(phone, pass) {
+    DB.reload(); const p = normPhone(phone); const lk = this.lockKey(p);
+    let lock = {}; try { lock = JSON.parse(LS.get(lk) || '{}'); } catch (e) { }
+    if (lock.until && now() < lock.until) return this.go('login', { err: `تم قفل الحساب بسبب محاولات خاطئة كثيرة. حاول مرة أخرى بعد ${Math.ceil((lock.until - now()) / 60000)} دقيقة.`, reg: { phone: p } });
+    const u = DB.data.users.find(x => x.phone === p && x.pass === pass);
+    if (!u) { lock.n = (lock.n || 0) + 1; if (lock.n >= 5) { lock.until = now() + 15 * 60000; lock.n = 0; } LS.set(lk, JSON.stringify(lock)); return this.go('login', { err: lock.until && now() < lock.until ? 'تم قفل الحساب بسبب محاولات خاطئة كثيرة. حاول مرة أخرى بعد 15 دقيقة.' : `رقم الهاتف أو كلمة المرور غير صحيحة (${5 - lock.n} محاولات متبقية)`, reg: { phone: p } }); }
+    LS.del(lk);
+    if (u.status === 'pending') return this.go('login', { err: 'حسابك قيد المراجعة، سيتم تفعيله عند موافقة الإدارة.', reg: { phone: p } });
+    if (u.status === 'rejected') return this.go('login', { err: 'تم رفض طلب التسجيل. تواصل مع الدعم.', reg: { phone: p } });
+    if (u.status === 'banned') return this.go('login', { err: 'هذا الحساب موقوف. تواصل مع الدعم.', reg: { phone: p } });
+    App.login(u.id);
+  },
+};
