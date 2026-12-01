@@ -12,7 +12,7 @@ const Rider = {
     this.map = new MapView($('#mapEl'));
     this.map.onClick(p => this.mapClick(p));
     root.onclick = e => this.click(e);
-    if (navigator.geolocation) navigator.geolocation.getCurrentPosition(p => { const loc = { lat: p.coords.latitude, lng: p.coords.longitude }; if (hav(loc, C0) < 40) { st.from = { name: 'موقعي الحالي', ...loc }; this.render(true); } }, () => { }, { timeout: 5000 });
+    if (navigator.geolocation) navigator.geolocation.getCurrentPosition(p => { const loc = { lat: p.coords.latitude, lng: p.coords.longitude }; if (Maps.google || hav(loc, C0) < 40) { App.gps = loc; st.from = { name: 'موقعي الحالي', ...loc }; this.render(true); } }, () => { }, { timeout: 5000 });
     this.render(true);
   },
   unmount() { this.map && this.map.destroy(); this.root.onclick = null; },
@@ -143,12 +143,12 @@ const Rider = {
     const b = e.target.closest('[data-a]'); if (!b || b.closest('#sheetM')) return;
     const a = b.dataset.a, st = this.st, me = App.me(), t = this.active();
     const A = {
-      locate: () => { st.from = { name: 'موقعي الحالي', ...(st.from.name === 'موقعي الحالي' ? st.from : jitter(C0, .5)) }; this.map.hold = 0; this.render(true); },
+      locate: () => { const set = loc => { st.from = { name: 'موقعي الحالي', ...loc }; this.map.hold = 0; this.map.fk = null; this.render(true); }; if (navigator.geolocation) navigator.geolocation.getCurrentPosition(p => { const loc = { lat: p.coords.latitude, lng: p.coords.longitude }; App.gps = loc; set(loc); }, () => { toast('فعّل خدمة الموقع للمتصفح', 'bad'); set(App.gps || (st.from.name === 'موقعي الحالي' ? st.from : jitter(C0, .5))); }, { enableHighAccuracy: true, timeout: 8000 }); else set(st.from); },
       where: () => { st.stage = 'search'; st.pickFor = 'to'; st.q = ''; st.results = []; this.render(true); },
       back: () => { st.stage = st.stage === 'pick' ? 'search' : 'home'; if (st.stage === 'home') st.to = null; this.render(true); },
       editFrom: () => { st.pickFor = 'from'; st.q = ''; st.results = []; this.render(true); },
       editTo: () => { st.pickFor = 'to'; st.q = ''; st.results = []; this.render(true); },
-      useMe: () => this.choose({ name: 'موقعي الحالي', ...jitter(C0, .4) }),
+      useMe: () => this.choose({ name: 'موقعي الحالي', ...(App.gps || jitter(C0, .4)) }),
       pickMap: () => { st.stage = 'pick'; this.render(true); },
       pay: () => { st.pay = st.pay === 'cash' ? 'wallet' : 'cash'; if (st.pay === 'wallet' && (me.wallet || 0) <= 0) toast('رصيد محفظتك صفر، سيتم الدفع نقداً للمبلغ المتبقي'); this.render(true); },
       clearPromo: () => { st.promo = ''; this.render(true); },

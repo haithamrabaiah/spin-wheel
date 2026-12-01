@@ -9,45 +9,68 @@ const Maps = {
       window.__gmReady = () => fin(true);
       window.gm_authFailure = () => { Maps.google = false; toast('مفتاح خرائط Google غير صالح، راجع إعدادات الإدارة', 'bad'); };
       const s = document.createElement('script');
-      s.src = `https://maps.googleapis.com/maps/api/js?key=${encodeURIComponent(key)}&libraries=places,geometry&language=ar&region=JO&callback=__gmReady`;
+      s.src = `https://maps.googleapis.com/maps/api/js?key=${encodeURIComponent(key)}&v=weekly&loading=async&libraries=places,geometry,routes&language=ar&region=JO&callback=__gmReady`;
       s.async = true; s.onerror = () => fin(false); document.head.appendChild(s);
       setTimeout(() => fin(!!(window.google && window.google.maps)), 9000);
     });
   },
 };
 
+const ll = p => ({ lat: typeof p.lat === 'function' ? p.lat() : p.lat, lng: typeof p.lng === 'function' ? p.lng() : p.lng });
 const Geo = {
-  cache: {},
+  cache: {}, lib: {},
+  async imp(n) { if (!(n in this.lib)) { try { this.lib[n] = await google.maps.importLibrary(n); } catch (e) { this.lib[n] = null; } } return this.lib[n]; },
   async route(a, b) {
     const k = [a.lat, a.lng, b.lat, b.lng].map(v => v.toFixed(5)).join(',');
     if (this.cache[k]) return this.cache[k];
     let r = null;
     if (Maps.google) {
+      // Routes API (الجديدة) أولاً، ثم Directions (القديمة)
       try {
+        const R = await this.imp('routes');
+        if (R && R.Route && R.Route.computeRoutes) {
+          const { routes } = await R.Route.computeRoutes({ origin: { lat: a.lat, lng: a.lng }, destination: { lat: b.lat, lng: b.lng }, travelMode: 'DRIVING', fields: ['path', 'distanceMeters', 'durationMillis'] });
+          const rt = routes && routes[0];
+          if (rt && rt.path && rt.path.length) r = { path: rt.path.map(ll), km: rt.distanceMeters / 1000, mins: Math.max(1, Math.round((rt.durationMillis || 0) / 60000)) };
+        }
+      } catch (e) { console.warn('Routes API:', e.message); }
+      if (!r) try {
         const res = await new google.maps.DirectionsService().route({ origin: a, destination: b, travelMode: 'DRIVING' });
         const leg = res.routes[0].legs[0];
-        r = { path: res.routes[0].overview_path.map(p => ({ lat: p.lat(), lng: p.lng() })), km: leg.distance.value / 1000, mins: Math.max(1, Math.round(leg.duration.value / 60)) };
-      } catch (e) { r = null; }
+        r = { path: res.routes[0].overview_path.map(ll), km: leg.distance.value / 1000, mins: Math.max(1, Math.round(leg.duration.value / 60)) };
+      } catch (e) { console.warn('Directions API:', e.message); }
     }
-    if (!r) { const mid = { lat: a.lat, lng: b.lng }; const path = [a, mid, b]; const km = pathKm(path); r = { path, km, mins: etaMin(km) }; }
+    if (!r) { const path = [a, { lat: a.lat, lng: b.lng }, b]; const km = pathKm(path); r = { path, km, mins: etaMin(km) }; }
     r.km = r3(r.km); this.cache[k] = r; return r;
   },
   async search(q) {
     q = q.trim(); const local = PLACES.filter(p => !q || p.name.includes(q)).map(p => ({ ...p }));
     if (!Maps.google || q.length < 2) return local;
+    const clean = t => String(t).replace(/[،,]\s*(الأردن|Jordan)$/, '');
+    // Places API (الجديدة) أولاً
+    try {
+      const P = await this.imp('places');
+      if (P && P.AutocompleteSuggestion) {
+        this.tok = this.tok || new P.AutocompleteSessionToken();
+        const { suggestions } = await P.AutocompleteSuggestion.fetchAutocompleteSuggestions({ input: q, sessionToken: this.tok, language: 'ar', region: 'jo', includedRegionCodes: ['jo'], locationBias: { center: C0, radius: 30000 } });
+        const out = suggestions.filter(x => x.placePrediction).map(x => ({ name: clean(x.placePrediction.text.toString()), pred: x.placePrediction }));
+        return [...out, ...local].slice(0, 12);
+      }
+    } catch (e) { console.warn('Places (New):', e.message); }
     try {
       const preds = await new Promise(res => new google.maps.places.AutocompleteService().getPlacePredictions({ input: q, componentRestrictions: { country: 'jo' }, location: new google.maps.LatLng(C0), radius: 30000 }, p => res(p || [])));
-      return [...preds.map(p => ({ name: p.description.replace(/، الأردن$|, Jordan$/, ''), placeId: p.place_id })), ...local].slice(0, 12);
+      return [...preds.map(p => ({ name: clean(p.description), placeId: p.place_id })), ...local].slice(0, 12);
     } catch (e) { return local; }
   },
   async resolve(item) {
     if (item.lat != null) return item;
+    if (item.pred) { const pl = item.pred.toPlace(); await pl.fetchFields({ fields: ['location'] }); this.tok = null; return { name: item.name, ...ll(pl.location) }; }
     const r = await new google.maps.Geocoder().geocode({ placeId: item.placeId });
-    const l = r.results[0].geometry.location; return { name: item.name, lat: l.lat(), lng: l.lng() };
+    return { name: item.name, ...ll(r.results[0].geometry.location) };
   },
   async reverse(p) {
     if (Maps.google) {
-      try { const r = await new google.maps.Geocoder().geocode({ location: p }); if (r.results[0]) return r.results[0].formatted_address.split(/[،,]/).slice(0, 2).join('،').trim(); } catch (e) { }
+      try { const r = await new google.maps.Geocoder().geocode({ location: p, language: 'ar' }); const best = r.results.find(x => !x.types.includes('plus_code')) || r.results[0]; if (best) return best.formatted_address.split(/[،,]/).slice(0, 2).join('،').trim(); } catch (e) { }
     }
     let best = null, bd = 1e9; for (const q of PLACES) { const d = hav(p, q); if (d < bd) { bd = d; best = q; } }
     return bd < 0.25 ? best.name : `قرب ${best.name}`;

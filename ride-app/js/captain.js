@@ -10,9 +10,15 @@ const Captain = {
       <nav class="tabbar">${[['home', 'home', 'الرئيسية'], ['trips', 'history', 'رحلاتي'], ['wallet', 'wallet', 'المحفظة'], ['settings', 'settings', 'الإعدادات']].map(([k, i, n]) => `<button data-tab="${k}" class="${k === 'home' ? 'on' : ''}">${ic(i, 24)}<span>${n}</span></button>`).join('')}</nav></div>`;
     this.map = new MapView($('#mapEl'));
     root.onclick = e => this.click(e);
+    // موقع GPS حقيقي للكابتن عند تفعيل خرائط Google
+    if (Maps.google && navigator.geolocation) this.watch = navigator.geolocation.watchPosition(p => {
+      const loc = { lat: p.coords.latitude, lng: p.coords.longitude }; App.gps = loc;
+      if (p.coords.heading != null && !isNaN(p.coords.heading)) loc.h = p.coords.heading;
+      DB.tx(db => { const u = db.users.find(x => x.id === App.uid); if (!u) return; u.loc = loc; u.lastSeen = now(); db.trips.filter(t => t.captainId === u.id && ACTIVE.includes(t.status)).forEach(t => { t.capLoc = loc; if (t.status === 'ongoing' && t.lastGps) t.kmDone = r3((t.kmDone || 0) + hav(t.lastGps, loc)); t.lastGps = loc; }); });
+    }, () => toast('فعّل خدمة الموقع لتظهر للركاب', 'bad'), { enableHighAccuracy: true, maximumAge: 3000 });
     this.render(true);
   },
-  unmount() { this.map && this.map.destroy(); this.root.onclick = null; },
+  unmount() { this.map && this.map.destroy(); this.root.onclick = null; if (this.watch != null) navigator.geolocation.clearWatch(this.watch); this.watch = null; },
   trip() { const me = App.me(); return DB.data.trips.find(t => t.captainId === me.id && (ACTIVE.includes(t.status) || (t.status === 'completed' && !t.capSeen) || (t.status === 'cancelled' && t.cancelledBy !== 'captain' && !t.capSeen && t.acceptedAt))); },
   offer() { const me = App.me(); return DB.data.trips.find(t => t.status === 'searching' && t.offer && t.offer.cid === me.id && now() < t.offer.exp); },
   refresh() { this.render(); }, tick() { this.render(); },
@@ -76,7 +82,7 @@ const Captain = {
     if (tr) {
       m.set('from', tr.status === 'ongoing' ? null : tr.from, 'pickup'); m.set('to', tr.to, 'drop');
       const key = tr.id + tr.status + (tr.leg ? tr.leg.start : '');
-      if (this.lk !== key) { this.lk = key; if (tr.leg) m.line('r', tr.leg.path); else Geo.route(me.loc, tr.from).then(r => m.line('r', r.path)); }
+      if (this.lk !== key) { this.lk = key; if (tr.leg) m.line('r', tr.leg.path); else { const tg = tr.status === 'ongoing' ? tr.to : tr.from; if (tg) Geo.route(me.loc, tg).then(r => m.line('r', r.path)); else m.unline('r'); } }
       m.fit([me.loc, tr.status === 'ongoing' ? null : tr.from, tr.to], { bottom });
     } else { this.lk = null; m.del('from'); m.del('to'); m.unline('r'); m.fit([me.loc], { bottom, minKm: 1.8 }); }
     DB.data.zones.filter(z => z.active).forEach(z => { if (!m.cc['z' + z.id]) m.circle('z' + z.id, z, z.radius); });
