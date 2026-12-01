@@ -5,27 +5,59 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="claude:viewport-fit-sides" content="cover">
 <meta name="theme-color" content="#000000">
-<title>مشوار</title>
+<title>QCAR</title>
+<meta name="description" content="QCAR: تطبيق الركاب وتطبيق الكباتن ولوحة الإدارة">
+<link rel="icon" href="icons/rider-192.png">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;600&family=IBM+Plex+Sans+Arabic:wght@400;500;600;700&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="vendor/leaflet/leaflet.css">
-<link rel="stylesheet" href="app.css">
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Arabic:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+/* VOICE everyday product launcher: pick your app
+   IDEA two app icons on a phone home screen
+   PICTURE the two app icons, big, side by side
+   COLOUR black ground, lime #e4ff1a, white ink
+   TYPE IBM Plex Sans Arabic
+   LAYOUT logo, two app cards side by side (stacked on phone), then demo + admin links */
+:root{color-scheme:dark;--lime:#e4ff1a;--bg:#000;--s1:#161616;--line:#2c2c2c;--mute:#9a9a9a}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0;min-height:100%}
+body{background:var(--bg);color:#fff;font:16px/1.55 'IBM Plex Sans Arabic',system-ui,sans-serif;padding:calc(36px + env(safe-area-inset-top,0px)) max(5vw,16px,env(safe-area-inset-right,0px)) 48px max(5vw,16px,env(safe-area-inset-left,0px))}
+.wrap{max-width:920px;margin:0 auto;display:grid;gap:22px}
+.logo{display:flex;align-items:baseline;gap:2px;font-weight:700;font-size:clamp(44px,9vw,72px);letter-spacing:-.02em;direction:ltr;justify-content:center;line-height:1}
+.logo b{color:var(--lime)}
+h1{font-size:clamp(22px,4vw,30px);margin:0;text-align:center;font-weight:600}
+p.sub{margin:-10px 0 0;text-align:center;color:var(--mute)}
+.apps{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px}
+.app{background:var(--s1);border:1px solid var(--line);border-radius:28px;padding:22px;display:grid;gap:12px;text-decoration:none;color:inherit;transition:border-color .15s,transform .15s}
+.app:hover{border-color:var(--lime);transform:translateY(-2px)}
+.app img{width:96px;height:96px;border-radius:24px;box-shadow:0 8px 24px #0008}
+.app h2{margin:0;font-size:24px}
+.app p{margin:0;color:var(--mute)}
+.app ul{margin:0;padding-inline-start:18px;color:#cfcfcf;font-size:15px;display:grid;gap:2px}
+.go{display:inline-flex;align-items:center;justify-content:center;min-height:52px;border-radius:16px;background:var(--lime);color:#000;font-weight:700;font-size:17px}
+.app.cap .go{background:#fff}
+.demo{display:flex;align-items:center;justify-content:space-between;gap:16px;flex-wrap:wrap;background:#1a1c08;border:1.5px solid rgba(228,255,26,.4);border-radius:24px;padding:18px 20px;text-decoration:none;color:inherit}
+.demo b{font-size:19px;display:block}
+.demo span{color:#cfd3a6}
+.demo i{font-style:normal;background:var(--lime);color:#000;border-radius:14px;padding:10px 18px;font-weight:700;white-space:nowrap}
+.foot{display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap;color:var(--mute);font-size:14px}
+.foot a{color:#fff}
+@media(max-width:620px){.apps{grid-template-columns:minmax(0,1fr)}.app{grid-template-columns:auto minmax(0,1fr);align-items:center}.app img{width:72px;height:72px;border-radius:18px;grid-row:span 2}.app ul{display:none}.app .go{grid-column:1/-1}}
+</style>
 </head>
 <body>
-<div id="root"></div>
-<div id="sheetM" class="sheetm" hidden></div>
-<div id="toast" class="toast" hidden role="status"></div>
-<script src="vendor/leaflet/leaflet.js"></script>
-<script src="js/config.js"></script>
-<script src="js/core.js"></script>
-<script src="js/cars.js"></script>
-<script src="js/map.js"></script>
-<script src="js/engine.js"></script>
-<script src="js/auth.js"></script>
-<script src="js/rider.js"></script>
-<script src="js/captain.js"></script>
-<script src="js/admin.js"></script>
-<script src="js/main.js"></script>
+<div class="wrap">
+  <div class="logo"><b>Q</b>CAR</div>
+  <h1>اختر التطبيق</h1>
+  <p class="sub">تطبيقين منفصلين: واحد للركاب وواحد للكباتن. ثبّت اللي بدك إياه على جوالك.</p>
+  <div class="apps">
+    <a class="app" href="rider.html"><img src="icons/rider-512.png" alt=""><div><h2>QCAR</h2><p>تطبيق الركاب</p></div>
+      <ul><li>اطلب رحلة بوجهة أو بدون وجهة</li><li>تابع الكابتن على الخريطة</li><li>المحفظة والنقاط وأكواد الخصم</li></ul><span class="go">افتح تطبيق الراكب</span></a>
+    <a class="app cap" href="captain.html"><img src="icons/captain-512.png" alt=""><div><h2>QCAR كابتن</h2><p>تطبيق الكباتن</p></div>
+      <ul><li>استقبل طلبات الركاب القريبين</li><li>وصلت، ابدأ الرحلة، إنهاء الرحلة</li><li>الأرباح والمحفظة والعمولة</li></ul><span class="go">افتح تطبيق الكابتن</span></a>
+  </div>
+  <a class="demo" href="demo.html"><div><b>شوف التطبيقين جنب بعض</b><span>اطلب رحلة من الراكب وشوف الطلب والرسائل وهي توصل للكابتن مباشرة</span></div><i>تجربة حية</i></a>
+  <div class="foot"><span>للتثبيت: افتح التطبيق من الجوال، ثم «إضافة إلى الشاشة الرئيسية».</span><a href="admin.html">لوحة الإدارة</a></div>
+</div>
 </body>
 </html>

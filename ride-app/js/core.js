@@ -1,4 +1,6 @@
-/* ===== مشوار: الأساسيات المشتركة (بيانات، أجرة، أدوات واجهة) ===== */
+/* ===== QCAR: الأساسيات المشتركة (بيانات، أجرة، أدوات واجهة) ===== */
+const APP = window.APP || 'all'; // rider | captain | admin
+const APP_NAME = { rider: 'QCAR', captain: 'QCAR كابتن', admin: 'QCAR الإدارة' }[APP] || 'QCAR';
 const $ = (s, r = document) => r.querySelector(s);
 const $$ = (s, r = document) => [...r.querySelectorAll(s)];
 const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -251,7 +253,7 @@ function seed() {
   db.resets = [{ id: uid(), phone: '0786969543', role: 'captain', at: t - 3 * 36e5, status: 'pending' }, { id: uid(), phone: '0798554094', role: 'captain', at: t - 9 * 36e5, status: 'done', by: 'المدير العام', doneAt: t - 8 * 36e5 }, { id: uid(), phone: '0791111111', role: 'rider', at: t - 30 * 36e5, status: 'done', by: 'المدير العام', doneAt: t - 29 * 36e5 }];
   db.inbox = [{ id: uid(), userId: 'rr1', text: 'نسيت شنطة بالسيارة برحلة أمس، كيف بقدر أتواصل مع الكابتن؟', at: t - 2 * 36e5, read: false }, { id: uid(), userId: 'b2', text: 'بدي أعدل رقم لوحة السيارة لو سمحت', at: t - 7 * 36e5, read: true, reply: 'أهلاً، تم تعديل الرقم.' }];
   db.topups = [{ id: uid(), userId: 'b3', amount: 5, method: 'كليك CliQ', ref: 'CLQ-88213', at: t - 36e5, status: 'pending' }];
-  db.notifs = [{ id: uid(), target: 'all', title: 'أهلاً بكم في مشوار', body: 'استخدم الكود WELCOME لخصم نصف دينار على رحلتك.', at: t - 2 * DAY }];
+  db.notifs = [{ id: uid(), target: 'all', title: 'أهلاً بكم في QCAR', body: 'استخدم الكود WELCOME لخصم نصف دينار على رحلتك.', at: t - 2 * DAY }];
   db.tx = [{ id: uid(), userId: 'r1', amount: 5, note: 'شحن رصيد', by: 'المدير العام', at: t - 3 * DAY }];
   DB.data = null;
   return db;

@@ -1,0 +1,43 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#000000">
+<title>QCAR تجربة حية</title>
+<link rel="icon" href="icons/rider-192.png">
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Arabic:wght@400;600;700&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0;min-height:100%}
+body{background:#0b0b0b;color:#fff;font:15px/1.5 'IBM Plex Sans Arabic',system-ui,sans-serif;padding:20px max(4vw,12px) 32px}
+header{max-width:1000px;margin:0 auto 18px;display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap}
+h1{margin:0;font-size:24px}
+h1 b{color:#e4ff1a;direction:ltr;display:inline-block}
+header p{margin:4px 0 0;color:#a5a5a5}
+header a{color:#fff}
+.phones{display:flex;justify-content:center;gap:28px;flex-wrap:wrap}
+.ph{display:grid;gap:10px;justify-items:center}
+.ph b{font-size:17px}
+.ph b span{color:#e4ff1a}
+.frame{width:390px;height:min(820px,calc(100vh - 150px));min-height:620px;border-radius:44px;border:10px solid #222;background:#000;overflow:hidden;box-shadow:0 20px 60px #000c}
+iframe{width:100%;height:100%;border:0;display:block}
+ol{max-width:1000px;margin:20px auto 0;color:#bdbdbd;padding-inline-start:20px}
+@media(max-width:860px){.frame{width:min(390px,92vw);height:760px}}
+</style>
+</head>
+<body>
+<header><div><h1><b>QCAR</b> تجربة حية</h1><p>التطبيقين شغالين على نفس المتصفح، فالطلبات والرسائل والإشعارات بتوصل بينهم مباشرة.</p></div><a href="./">رجوع</a></header>
+<div class="phones">
+  <div class="ph"><b>تطبيق الراكب <span>QCAR</span></b><div class="frame"><iframe src="rider.html" title="تطبيق الراكب" allow="geolocation"></iframe></div></div>
+  <div class="ph"><b>تطبيق الكابتن <span>QCAR كابتن</span></b><div class="frame"><iframe src="captain.html" title="تطبيق الكابتن" allow="geolocation"></iframe></div></div>
+</div>
+<ol>
+  <li>بجهة الراكب سجّل دخول بـ <b>0791111111</b>، وبجهة الكابتن بـ <b>0792222222</b> (كلمة المرور 123456).</li>
+  <li>من تطبيق الكابتن اضغط «ابدأ استقبال الطلبات».</li>
+  <li>من تطبيق الراكب اختار وجهة واطلب. رح يوصل للكابتن إشعار «طلب رحلة جديد» مع صوت.</li>
+  <li>اقبل الطلب، وابعت رسائل من المحادثة، وشوفها توصل كإشعار عند الطرف الثاني.</li>
+</ol>
+</body>
+</html>

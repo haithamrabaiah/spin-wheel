@@ -109,7 +109,7 @@ const Captain = {
     } else {
       P.innerHTML = `<h1 class="pt">الإعدادات</h1><div class="card row gap"><div class="av lg">${esc(me.name[0])}</div><div class="grow"><b>${esc(me.name)}</b><div class="num mute">${esc(me.phone)}</div></div></div>
       <div class="card kv2"><div><small class="mute">السيارة</small><b>${esc(me.car?.model || '')}</b></div><div><small class="mute">اللون</small><b>${esc(me.car?.color || '')}</b></div><div><small class="mute">اللوحة</small><b class="num">${esc(me.car?.plate || '')}</b></div><div><small class="mute">التقييم</small><b class="num">★ ${me.rating || 5}</b></div></div>
-      <div class="menu">${[['notifs', 'bell', 'الإشعارات'], ['support', 'inbox', 'تواصل مع الدعم'], ['pass', 'key', 'تغيير كلمة المرور']].map(([a, i, n]) => `<button data-a="${a}">${ic(i, 20)}<span>${n}</span>${ic('chevL', 18)}</button>`).join('')}<button data-a="logout" class="red-t">${ic('logout', 20)}<span>تسجيل الخروج</span></button></div>`;
+      <div class="menu">${[['notifOn', 'bell', 'تفعيل إشعارات الجهاز'], ['notifs', 'inbox', 'الإشعارات'], ['support', 'inbox', 'تواصل مع الدعم'], ['pass', 'key', 'تغيير كلمة المرور']].map(([a, i, n]) => `<button data-a="${a}">${ic(i, 20)}<span>${n}</span>${ic('chevL', 18)}</button>`).join('')}<button data-a="logout" class="red-t">${ic('logout', 20)}<span>تسجيل الخروج</span></button></div>`;
     }
   },
   async click(e) {
@@ -131,7 +131,7 @@ const Captain = {
       seen: () => { DB.tx(db => { db.trips.find(x => x.id === t.id).capSeen = true; }); this.render(true); },
       call: () => callInfo(U(t.riderId)), chat: () => chat(t, 'captain'),
       notifs: () => { const L = DB.data.notifs.filter(n => n.target === 'all' || n.target === 'captains' || n.target === me.id); sheet(L.map(n => `<div class="card nt"><b>${esc(n.title)}</b><p>${esc(n.body)}</p><small class="mute">${ago(n.at)}</small></div>`).join('') || '<div class="empty">لا توجد إشعارات</div>', { title: 'الإشعارات' }); DB.tx(db => { db.users.find(u => u.id === me.id).notifSeen = now(); }); },
-      topup: () => topupForm(me), support: () => supportForm(me), pass: () => passForm(me),
+      topup: () => topupForm(me), support: () => supportForm(me), pass: () => passForm(me), notifOn: () => Notify.enable(),
       logout: () => { DB.tx(db => { const u = db.users.find(x => x.id === me.id); if (u.online) { u.online = false; const s = (u.sessions || [])[u.sessions.length - 1]; if (s && !s.end) s.end = now(); } }); App.logout(); },
     };
     A[b.dataset.a] && A[b.dataset.a]();

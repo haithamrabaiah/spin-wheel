@@ -9,16 +9,17 @@ const Auth = {
     const back = `<button class="icbtn back" data-a="login" aria-label="رجوع">${ic('chevL', 22)}</button>`;
     const err = s.err ? `<div class="alert bad">${esc(s.err)}${s.errAct ? `<div class="row gap wrap" style="margin-top:10px"><button class="btn sm lime" data-a="loginWith">تسجيل الدخول بهذا الرقم</button><button class="btn sm ghost" data-a="forgot">نسيت كلمة المرور</button></div>` : ''}</div>` : '';
     if (s.screen === 'login') {
-      r.innerHTML = `<div class="auth"><div class="logo">${ic('car', 30, 2)}</div><h1>مرحبًا بعودتك</h1><p class="mute">سجّل الدخول برقم هاتفك وكلمة المرور</p>${err}
+      const sub = { rider: 'تطبيق الركاب', captain: 'تطبيق الكباتن', admin: 'لوحة الإدارة' }[APP] || '';
+      r.innerHTML = `<div class="auth"><div class="brandmark ${APP}"><span class="q">Q</span><span class="w">CAR</span></div>${sub ? `<p class="appsub ${APP}">${sub}</p>` : ''}<h1>مرحبًا بعودتك</h1><p class="mute">سجّل الدخول برقم هاتفك وكلمة المرور</p>${err}
       <form id="f" class="form"><label for="ph">رقم الهاتف</label><div class="inp">${ic('phone', 18)}<input id="ph" type="tel" inputmode="tel" dir="ltr" placeholder="07XXXXXXXX" value="${esc(s.reg.phone || '')}" autocomplete="tel" required></div>
       <div class="row between"><label for="pw">كلمة المرور</label><button type="button" class="lnk" data-a="forgot">نسيت كلمة المرور؟</button></div>
       <div class="inp">${ic('lock', 18)}<input id="pw" type="password" dir="ltr" placeholder="••••••" autocomplete="current-password" required></div>
       <button class="btn lime">تسجيل الدخول</button></form>
-      <p class="mute center or">أو أنشئ حسابًا جديدًا</p>
-      <button class="regc" data-a="regRider"><span class="sq lime">${ic('nav', 24)}</span><span><b>تسجيل كراكب</b><small>احصل على رحلاتك</small></span></button>
-      <button class="regc" data-a="regCaptain"><span class="sq">${ic('car', 24)}</span><span><b>تسجيل ككابتن</b><small>قُد واكسب معنا</small></span></button>
-      <button class="lnk adm" data-a="adminHint">${ic('shield', 16)} دخول الإدارة</button>
-      <details class="demo"><summary>حسابات تجريبية</summary><div class="num">راكب: 0791111111<br>كابتن: 0792222222<br>إدارة: 0790000000<br>كلمة المرور للجميع: 123456</div><small class="mute">افتح تبويبين: واحد راكب وواحد كابتن لتجربة الطلب الحي بينهما. البيانات محفوظة في هذا المتصفح فقط.</small><button class="lnk red-t" data-a="wipe" style="margin-top:8px">${ic('trash', 14)} مسح بيانات التجربة من هذا المتصفح</button></details></div>`;
+      ${APP !== 'admin' ? `<p class="mute center or">ما عندك حساب؟</p>` : ''}
+      ${APP === 'rider' || APP === 'all' ? `<button class="regc" data-a="regRider"><span class="sq lime">${ic('nav', 24)}</span><span><b>إنشاء حساب راكب</b><small>احصل على رحلاتك</small></span></button>` : ''}
+      ${APP === 'captain' || APP === 'all' ? `<button class="regc" data-a="regCaptain"><span class="sq lime">${ic('car', 24)}</span><span><b>التسجيل ككابتن</b><small>قُد سيارتك واكسب معنا</small></span></button>` : ''}
+      ${APP === 'all' ? `<button class="lnk adm" data-a="adminHint">${ic('shield', 16)} دخول الإدارة</button>` : ''}
+      <details class="demo"><summary>حساب تجريبي</summary><div class="num">${{ rider: 'راكب: 0791111111', captain: 'كابتن: 0792222222', admin: 'إدارة: 0790000000' }[APP] || 'راكب: 0791111111<br>كابتن: 0792222222<br>إدارة: 0790000000'}<br>كلمة المرور: 123456</div><small class="mute">${APP === 'admin' ? 'البيانات محفوظة في هذا المتصفح فقط.' : 'افتح تطبيق الراكب وتطبيق الكابتن على نفس المتصفح لتشوف الطلبات والرسائل توصل بينهم مباشرة.'}</small><button class="lnk red-t" data-a="wipe" style="margin-top:8px">${ic('trash', 14)} مسح بيانات التجربة من هذا المتصفح</button></details></div>`;
       $('#f').onsubmit = e => { e.preventDefault(); this.login($('#ph').value, $('#pw').value); };
     } else if (s.screen === 'rider') {
       r.innerHTML = `<div class="auth">${back}<h1>حساب راكب جديد</h1><p class="mute">خطوة واحدة وبتكون جاهز</p>${err}
@@ -57,7 +58,7 @@ const Auth = {
       r.innerHTML = `<div class="auth">${back}<div class="sqi lime">${ic('checkCircle', 32)}</div><h1 class="center">تم التحقق</h1><p class="mute center">طلب إعادة التعيين قيد المعالجة</p><div class="sqi lime">${ic('checkCircle', 32)}</div><h3 class="center">تم التحقق من رقمك</h3><p class="mute center">تم إرسال طلب إعادة تعيين كلمة المرور إلى الدعم وسيتم التواصل معك قريباً.</p><button class="btn lime" data-a="login">العودة لتسجيل الدخول</button></div>`;
     } else if (s.screen === 'otp') {
       const c = s.otp.code;
-      r.innerHTML = `<div class="auth">${back}<div class="sms" role="status"><div class="row between"><b class="row gap">${ic('msg', 18)} رسالة نصية • مشوار</b><small>الآن</small></div><p>رمز التحقق الخاص بك هو:</p><div class="code num" dir="ltr">${c.split('').map(d => `<span>${d}</span>`).join('')}</div><button class="btn lime sm" data-a="fillOtp">${ic('check', 18)} تعبئة الرمز تلقائياً</button></div><h1>رمز التحقق</h1><p class="mute">أدخل الرمز المكوّن من 4 أرقام المرسل إلى <span class="num" dir="ltr">${esc(s.reg.phone || '')}</span></p>${err}<form id="f" class="form"><div class="otp">${[0, 1, 2, 3].map(i => `<input inputmode="numeric" maxlength="1" data-o="${i}" dir="ltr" aria-label="رقم ${i + 1}">`).join('')}</div><button class="btn lime">تحقق</button><button type="button" class="lnk center-b" data-a="resend">${ic('refresh', 14)} إعادة إرسال الرمز</button></form></div>`;
+      r.innerHTML = `<div class="auth">${back}<div class="sms" role="status"><div class="row between"><b class="row gap">${ic('msg', 18)} رسالة نصية • QCAR</b><small>الآن</small></div><p>رمز التحقق الخاص بك هو:</p><div class="code num" dir="ltr">${c.split('').map(d => `<span>${d}</span>`).join('')}</div><button class="btn lime sm" data-a="fillOtp">${ic('check', 18)} تعبئة الرمز تلقائياً</button></div><h1>رمز التحقق</h1><p class="mute">أدخل الرمز المكوّن من 4 أرقام المرسل إلى <span class="num" dir="ltr">${esc(s.reg.phone || '')}</span></p>${err}<form id="f" class="form"><div class="otp">${[0, 1, 2, 3].map(i => `<input inputmode="numeric" maxlength="1" data-o="${i}" dir="ltr" aria-label="رقم ${i + 1}">`).join('')}</div><button class="btn lime">تحقق</button><button type="button" class="lnk center-b" data-a="resend">${ic('refresh', 14)} إعادة إرسال الرمز</button></form></div>`;
       const ins = $$('[data-o]'); ins[0].focus();
       ins.forEach((i, k) => { i.oninput = () => { i.value = i.value.replace(/\D/g, ''); if (i.value && ins[k + 1]) ins[k + 1].focus(); }; i.onkeydown = e => { if (e.key === 'Backspace' && !i.value && ins[k - 1]) ins[k - 1].focus(); }; });
       $('#f').onsubmit = e => { e.preventDefault(); const v = ins.map(i => i.value).join(''); if (v !== s.otp.code) { s.err = 'الرمز غير صحيح'; return this.render(); } const cb = s.otp.cb; s.err = ''; cb(); };
@@ -95,7 +96,8 @@ const Auth = {
     DB.reload(); const p = normPhone(phone); const lk = this.lockKey(p);
     let lock = {}; try { lock = JSON.parse(LS.get(lk) || '{}'); } catch (e) { }
     if (lock.until && now() < lock.until) return this.go('login', { err: `تم قفل الحساب بسبب محاولات خاطئة كثيرة. حاول مرة أخرى بعد ${Math.ceil((lock.until - now()) / 60000)} دقيقة.`, reg: { phone: p } });
-    const u = DB.data.users.find(x => x.phone === p && x.pass === pass);
+    const u = DB.data.users.find(x => x.phone === p && x.pass === pass && (APP === 'all' || x.role === APP));
+    if (!u) { const other = DB.data.users.find(x => x.phone === p && x.pass === pass); if (other) return this.go('login', { err: other.role === 'captain' ? 'هذا حساب كابتن. افتح تطبيق «QCAR كابتن» لتسجيل الدخول.' : other.role === 'rider' ? 'هذا حساب راكب. افتح تطبيق «QCAR» للركاب لتسجيل الدخول.' : 'هذا حساب إدارة. ادخل من لوحة الإدارة.', reg: { phone: p } }); }
     if (!u) { lock.n = (lock.n || 0) + 1; if (lock.n >= 5) { lock.until = now() + 15 * 60000; lock.n = 0; } LS.set(lk, JSON.stringify(lock)); return this.go('login', { err: lock.until && now() < lock.until ? 'تم قفل الحساب بسبب محاولات خاطئة كثيرة. حاول مرة أخرى بعد 15 دقيقة.' : `رقم الهاتف أو كلمة المرور غير صحيحة (${5 - lock.n} محاولات متبقية)`, reg: { phone: p } }); }
     LS.del(lk);
     if (u.status === 'pending') return this.go('login', { err: 'حسابك قيد المراجعة، سيتم تفعيله عند موافقة الإدارة.', reg: { phone: p } });

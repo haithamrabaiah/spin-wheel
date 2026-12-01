@@ -133,7 +133,7 @@ const Rider = {
       P.innerHTML = `<h1 class="pt">الإعدادات</h1>
       <div class="card row gap"><div class="av lg">${esc(me.name[0])}</div><div class="grow"><b>${esc(me.name)}</b><div class="num mute">${esc(me.phone)}</div></div><button class="icbtn" data-a="editName" aria-label="تعديل">${ic('edit', 20)}</button></div>
       <div class="two"><div class="card st"><small>رصيد المحفظة</small><b class="num ${me.wallet < 0 ? 'red-t' : ''}">${JOD(me.wallet || 0)}</b><button class="lnk" data-a="topup">طلب شحن</button></div><div class="card st"><small>نقاط الولاء</small><b class="num lime-t">${me.points || 0}</b><button class="lnk" data-a="redeem" ${canRedeem ? '' : 'disabled'}>${canRedeem ? 'استبدال بـ ' + JOD(me.points * s.pointValue) : `تحتاج ${s.minRedeem} نقطة للاستبدال`}</button></div></div>
-      <div class="menu">${[['notifs', 'bell', 'الإشعارات'], ['wtx', 'wallet', 'حركات المحفظة'], ['support', 'inbox', 'تواصل مع الدعم'], ['pass', 'key', 'تغيير كلمة المرور']].map(([a, i, n]) => `<button data-a="${a}">${ic(i, 20)}<span>${n}</span>${ic('chevL', 18)}</button>`).join('')}<button data-a="logout" class="red-t">${ic('logout', 20)}<span>تسجيل الخروج</span></button></div>`;
+      <div class="menu">${[['notifOn', 'bell', 'تفعيل إشعارات الجهاز'], ['notifs', 'inbox', 'الإشعارات'], ['wtx', 'wallet', 'حركات المحفظة'], ['support', 'inbox', 'تواصل مع الدعم'], ['pass', 'key', 'تغيير كلمة المرور']].map(([a, i, n]) => `<button data-a="${a}">${ic(i, 20)}<span>${n}</span>${ic('chevL', 18)}</button>`).join('')}<button data-a="logout" class="red-t">${ic('logout', 20)}<span>تسجيل الخروج</span></button></div>`;
     }
   },
   async click(e) {
@@ -156,7 +156,7 @@ const Rider = {
       request: () => this.request(st.to),
       cancel: async () => { const fee = ['accepted', 'arrived'].includes(t.status) ? S().riderCancelFee : 0; if (await ask('إلغاء الرحلة؟', fee ? `سيتم احتساب رسوم إلغاء ${JOD(fee)} لأن الكابتن قبل طلبك.` : 'لن يتم احتساب أي رسوم.', 'نعم، ألغِ الرحلة', true)) { DB.tx(db => Engine.cancelIn(db, db.trips.find(x => x.id === t.id), 'rider')); toast('تم إلغاء الرحلة'); st.stage = 'home'; st.to = null; this.render(true); } },
       call: () => callInfo(U(t.captainId)), chat: () => chat(t, 'rider'),
-      share: async () => { const c = U(t.captainId); const txt = `أنا برحلة مع مشوار: الكابتن ${c?.name} • ${c?.car?.model} • لوحة ${c?.car?.plate}. من ${t.from.name} إلى ${t.to ? t.to.name : 'بدون وجهة'}`; try { await navigator.clipboard.writeText(txt); toast('تم نسخ تفاصيل الرحلة', 'ok'); } catch (err) { sheet(`<p>${esc(txt)}</p>`, { title: 'مشاركة الرحلة' }); } },
+      share: async () => { const c = U(t.captainId); const txt = `أنا برحلة مع QCAR: الكابتن ${c?.name} • ${c?.car?.model} • لوحة ${c?.car?.plate}. من ${t.from.name} إلى ${t.to ? t.to.name : 'بدون وجهة'}`; try { await navigator.clipboard.writeText(txt); toast('تم نسخ تفاصيل الرحلة', 'ok'); } catch (err) { sheet(`<p>${esc(txt)}</p>`, { title: 'مشاركة الرحلة' }); } },
       sos: () => sheet(`<p>في حالة الطوارئ اتصل بالرقم <b class="num">911</b> (الدفاع المدني والأمن العام).</p><a class="btn red" href="tel:911">${ic('phone', 18)} اتصل بـ 911</a><p class="mute sm">رقم الرحلة: <span class="num">${t.id}</span> • لوحة السيارة: <span class="num">${esc(U(t.captainId)?.car?.plate || '')}</span></p>`, { title: 'طوارئ' }),
       rate: () => { const r = st.rate || 5; DB.tx(db => { const tr = db.trips.find(x => x.id === t.id); tr.rated = true; tr.riderRating = r; const c = db.users.find(u => u.id === tr.captainId); if (c) c.rating = r3(((c.rating || 5) * 9 + r) / 10); }); st.rate = 0; st.stage = 'home'; st.from = { name: t.to.name, lat: t.to.lat, lng: t.to.lng }; st.to = null; st.promo = ''; toast('شكراً لتقييمك', 'ok'); this.render(true); },
       skipRate: () => { DB.tx(db => { db.trips.find(x => x.id === t.id).rated = true; }); st.stage = 'home'; st.to = null; this.render(true); },
@@ -165,6 +165,7 @@ const Rider = {
       wtx: () => sheet(DB.data.tx.filter(x => x.userId === me.id).map(x => `<div class="li"><div><b>${esc(x.note)}</b><small class="mute">${arDate(x.at)}</small></div><b class="num ${x.amount >= 0 ? 'green-t' : ''}">${x.amount >= 0 ? '+' : ''}${n3(x.amount)}</b></div>`).join('') || '<div class="empty">لا توجد حركات</div>', { title: 'حركات المحفظة' }),
       topup: () => topupForm(me), support: () => supportForm(me), pass: () => passForm(me), editName: () => nameForm(me),
       redeem: async () => { const s = S(), v = r3(me.points * s.pointValue); if (await ask('استبدال النقاط', `سيتم تحويل ${me.points} نقطة إلى ${JOD(v)} في محفظتك.`, 'استبدال')) { DB.tx(db => { const u = db.users.find(x => x.id === me.id); u.wallet = r3((u.wallet || 0) + v); addTx(db, u.id, v, `استبدال ${u.points} نقطة`); u.points = 0; }); toast('تمت إضافة الرصيد', 'ok'); this.render(true); } },
+      notifOn: () => Notify.enable(),
       logout: () => App.logout(),
     };
     A[a] && A[a]();
