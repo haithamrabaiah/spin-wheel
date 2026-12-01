@@ -1,0 +1,474 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="claude:viewport-fit-sides" content="cover">
+<title>مشوار</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Tajawal:wght@400;500;700;800&display=swap" rel="stylesheet">
+<style>
+/* VOICE everyday product: a ride-hailing app that feels shipped
+   IDEA a taxi meter + city map: yellow cab paint on a quiet street grid
+   PICTURE the live city map, cars moving, route drawn, framed to the trip
+   COLOUR white ground, near-black ink, cab yellow #ffc400 lead, green pickup, red drop-off
+   TYPE Tajawal 800 for headings + Tajawal for text
+   LAYOUT one screen: top bar, map fills, bottom sheet with the current step, tab bar */
+:root{color-scheme:light dark;
+--bg:light-dark(#ffffff,#121316);--ink:light-dark(#121316,#f2f2f0);--mute:light-dark(#62656c,#a3a6ad);
+--card:light-dark(#f4f4f2,#1d1f23);--line:light-dark(#e3e3df,#2c2f35);
+--cab:#ffc400;--cabInk:#121316;--go:light-dark(#0e9f5b,#2ecc80);--stop:light-dark(#e0342b,#ff5a4f);
+--road:light-dark(#e9e9e5,#24262b);--block:light-dark(#fafaf8,#17181c);--block2:light-dark(#f1f1ee,#1b1d21);--park:light-dark(#d4ecd0,#1d3324);--ave:light-dark(#ffffff,#30333a)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%;margin:0}
+body{background:var(--bg);color:var(--ink);font:16px/1.5 Tajawal,system-ui,sans-serif;overflow:hidden}
+button,input{font:inherit;color:inherit}
+button{cursor:pointer;border:0;background:none}
+button:focus-visible,input:focus-visible{outline:2px solid var(--cab);outline-offset:2px}
+.app{height:100%;max-width:480px;margin:0 auto;display:flex;flex-direction:column;background:var(--bg);position:relative;border-inline:1px solid var(--line)}
+.top{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:calc(10px + env(safe-area-inset-top,0px)) 16px 10px}
+.brand{display:flex;align-items:center;gap:8px;font-weight:800;font-size:24px;letter-spacing:-.02em}
+.brand i{width:30px;height:30px;border-radius:9px;background:var(--cab);display:grid;place-items:center}
+.chip{font-size:13px;padding:6px 12px;border-radius:99px;background:var(--card);font-weight:700}
+.chip.drv{background:var(--cabInk);color:var(--cab)}
+main{flex:1;position:relative;overflow:hidden}
+.view{position:absolute;inset:0;display:none;flex-direction:column;overflow:auto}
+.view.on{display:flex}
+#v-home{overflow:hidden}
+.mapw{flex:1;position:relative;min-height:180px}
+#map{position:absolute;inset:0;width:100%;height:100%;touch-action:manipulation}
+#map text{font:700 11px Tajawal,sans-serif;fill:var(--ink);paint-order:stroke;stroke:var(--bg);stroke-width:3px}
+.loc{position:absolute;left:12px;bottom:12px;width:44px;height:44px;border-radius:50%;background:var(--bg);box-shadow:0 2px 8px #0003;display:grid;place-items:center}
+.sheet{flex:none;max-height:62%;overflow:auto;background:var(--bg);border-radius:20px 20px 0 0;box-shadow:0 -6px 20px #0000001f;padding:8px 16px 16px;position:relative;z-index:2;margin-top:-18px}
+.handle{width:40px;height:4px;border-radius:4px;background:var(--line);margin:2px auto 10px}
+h2{font-size:22px;font-weight:800;letter-spacing:-.02em;line-height:1.15;margin:0 0 10px}
+h3{font-size:17px;font-weight:800;margin:16px 0 8px}
+.mute{color:var(--mute);font-size:14px}
+.search{width:100%;display:flex;align-items:center;gap:10px;padding:14px 16px;border-radius:14px;background:var(--card);font-weight:700;font-size:17px;text-align:right}
+.search b{width:10px;height:10px;border-radius:2px;background:var(--stop);flex:none}
+.quick{display:flex;gap:8px;overflow-x:auto;padding:12px 0 2px;scrollbar-width:none}
+.quick button{flex:none;padding:8px 14px;border-radius:99px;border:1px solid var(--line);font-size:14px;font-weight:500;white-space:nowrap}
+.banner{margin-top:12px;padding:12px 14px;border-radius:14px;background:var(--cab);color:var(--cabInk);display:flex;justify-content:space-between;align-items:center;gap:10px;font-weight:700;font-size:15px}
+.banner code{background:#0000001a;padding:2px 8px;border-radius:6px;font-family:inherit}
+.fields{position:relative;background:var(--card);border-radius:14px;padding:4px 12px}
+.fld{display:flex;align-items:center;gap:10px;padding:10px 0;width:100%;text-align:right}
+.fld+.fld{border-top:1px solid var(--line)}
+.fld .dot{width:10px;height:10px;border-radius:50%;background:var(--go);flex:none}
+.fld .sq{width:10px;height:10px;border-radius:2px;background:var(--stop);flex:none}
+.fld span{font-size:13px;color:var(--mute);width:22px}
+.fld strong{font-weight:700;flex:1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.fld.act strong{color:var(--ink);text-decoration:underline 2px var(--cab);text-underline-offset:5px}
+.fld .ph{color:var(--mute);font-weight:500}
+.swap{position:absolute;left:10px;top:50%;transform:translateY(-50%);width:34px;height:34px;border-radius:50%;background:var(--bg);border:1px solid var(--line);display:grid;place-items:center}
+.inp{width:100%;padding:11px 14px;border-radius:12px;border:1px solid var(--line);background:var(--bg);font-size:16px;margin:10px 0 4px}
+.list{list-style:none;margin:0;padding:0}
+.list li button{width:100%;display:flex;align-items:center;gap:12px;padding:10px 2px;text-align:right;border-bottom:1px solid var(--line)}
+.pin{width:34px;height:34px;border-radius:10px;background:var(--card);display:grid;place-items:center;flex:none;font-weight:800;font-size:14px}
+.list .nm{flex:1;font-weight:700}
+.list .km{font-size:13px;color:var(--mute);white-space:nowrap}
+.sum{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:10px 12px;border-radius:12px;background:var(--card);font-size:14px}
+.sum .r{font-weight:700;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.link{color:var(--ink);font-weight:700;text-decoration:underline;text-underline-offset:3px;font-size:14px;white-space:nowrap}
+.veh{display:grid;gap:8px;margin-top:10px}
+.vc{display:flex;align-items:center;gap:12px;padding:10px 12px;border-radius:14px;border:2px solid transparent;background:var(--card);text-align:right;width:100%}
+.vc.on{border-color:var(--cab);background:color-mix(in srgb,var(--cab) 14%,var(--bg))}
+.vc:disabled{opacity:.4;cursor:not-allowed}
+.vc svg{flex:none}
+.vc .t{flex:1}
+.vc .t b{display:block;font-size:16px}
+.vc .t small{color:var(--mute);font-size:13px}
+.vc .p{font-weight:800;font-size:17px;white-space:nowrap}
+.vc .p s{display:block;font-size:12px;color:var(--mute);font-weight:500}
+.row{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-top:12px;flex-wrap:wrap}
+.row>label{font-weight:700;font-size:15px}
+.step{display:flex;align-items:center;gap:4px;background:var(--card);border-radius:99px;padding:3px}
+.step button{width:36px;height:36px;border-radius:50%;background:var(--bg);font-weight:800;font-size:18px}
+.step b{width:28px;text-align:center}
+.seg{display:flex;gap:6px;flex-wrap:wrap}
+.seg button{padding:8px 12px;border-radius:99px;border:1px solid var(--line);font-size:14px;font-weight:700;white-space:nowrap}
+.seg button.on{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.promo{display:flex;gap:6px;margin-top:10px}
+.promo input{flex:1;padding:10px 12px;border-radius:12px;border:1px solid var(--line);background:var(--bg);font-size:16px}
+.promo button{padding:0 14px;border-radius:12px;background:var(--card);font-weight:700}
+.cta{width:100%;margin-top:14px;padding:15px;border-radius:14px;background:var(--cab);color:var(--cabInk);font-weight:800;font-size:18px;display:flex;justify-content:space-between;align-items:center}
+.cta:active{transform:translateY(1px)}
+.cta.dark{background:var(--ink);color:var(--bg);justify-content:center}
+.ghost{width:100%;margin-top:8px;padding:12px;border-radius:14px;background:var(--card);font-weight:700}
+.ghost.red{color:var(--stop)}
+.radar{width:96px;height:96px;margin:6px auto 12px;position:relative;display:grid;place-items:center}
+.radar::before,.radar::after{content:"";position:absolute;inset:0;border-radius:50%;background:var(--cab);opacity:.35;animation:pulse 1.8s infinite}
+.radar::after{animation-delay:.9s}
+.radar i{width:44px;height:44px;border-radius:50%;background:var(--cab);position:relative;display:grid;place-items:center}
+@keyframes pulse{from{transform:scale(.4);opacity:.6}to{transform:scale(1.1);opacity:0}}
+.center{text-align:center}
+.bar{height:6px;border-radius:6px;background:var(--card);overflow:hidden;margin:8px 0 14px}
+.bar i{display:block;height:100%;background:var(--cab);width:0;transition:width .3s}
+.eta{display:flex;justify-content:space-between;align-items:baseline;gap:10px}
+.eta b{font-size:28px;font-weight:800;white-space:nowrap}
+.drv{display:flex;align-items:center;gap:12px;padding:12px;border-radius:14px;background:var(--card)}
+.av{width:48px;height:48px;border-radius:50%;background:var(--ink);color:var(--cab);display:grid;place-items:center;font-weight:800;font-size:20px;flex:none}
+.drv .t{flex:1}
+.drv .t b{display:block}
+.plate{border:2px solid var(--ink);border-radius:6px;padding:2px 8px;font-weight:800;font-variant-numeric:tabular-nums;white-space:nowrap;direction:ltr}
+.acts{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin-top:10px}
+.acts button{padding:10px 4px;border-radius:12px;background:var(--card);font-size:14px;font-weight:700}
+.kv{display:grid;grid-template-columns:auto 1fr;gap:6px 12px;font-size:14px;margin-top:12px}
+.kv dt{color:var(--mute)}.kv dd{margin:0;font-weight:700;text-align:left}
+.stats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin:10px 0}
+.stat{background:var(--card);border-radius:14px;padding:10px}
+.stat small{color:var(--mute);font-size:13px;display:block}
+.stat b{font-size:20px;font-weight:800;white-space:nowrap}
+.req{border:2px solid var(--cab);border-radius:16px;padding:14px}
+.page{padding:16px 16px 24px}
+.page h1{font-size:32px;font-weight:800;letter-spacing:-.02em;line-height:1.05;margin:4px 0 14px}
+.trip{padding:12px 0;border-bottom:1px solid var(--line);display:grid;grid-template-columns:1fr auto;gap:2px 12px}
+.trip b{font-weight:700}
+.trip .f{font-weight:800;text-align:left;white-space:nowrap}
+.trip small{color:var(--mute);font-size:13px}
+.empty{padding:40px 10px;text-align:center;color:var(--mute)}
+.wallet{background:var(--ink);color:var(--bg);border-radius:20px;padding:20px;position:relative;overflow:hidden}
+.wallet::after{content:"";position:absolute;inset:auto -30px -50px auto;width:160px;height:160px;border-radius:50%;background:var(--cab);opacity:.9}
+.wallet small{opacity:.7}
+.wallet b{display:block;font-size:44px;font-weight:800;letter-spacing:-.02em;position:relative;z-index:1}
+.addf{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin-top:12px}
+.addf button{padding:12px;border-radius:12px;background:var(--card);font-weight:800}
+.set{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:14px 0;border-bottom:1px solid var(--line)}
+.set label{font-weight:700}
+.set input[type=text],.set input[type=tel]{width:55%;padding:9px 12px;border-radius:10px;border:1px solid var(--line);background:var(--bg);font-size:16px}
+.tog{width:52px;height:30px;border-radius:99px;background:var(--line);position:relative;flex:none;transition:background .2s}
+.tog::after{content:"";position:absolute;top:3px;right:3px;width:24px;height:24px;border-radius:50%;background:#fff;transition:right .2s;box-shadow:0 1px 3px #0004}
+.tog.on{background:var(--go)}.tog.on::after{right:25px}
+.tabs{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));border-top:1px solid var(--line);padding-bottom:env(safe-area-inset-bottom,0px);background:var(--bg);position:relative;z-index:3}
+.tabs button{padding:8px 0 10px;display:flex;flex-direction:column;align-items:center;gap:2px;font-size:13px;font-weight:700;color:var(--mute)}
+.tabs button.on{color:var(--ink)}
+.tabs button.on svg{stroke:var(--ink)}
+.tabs svg{stroke:var(--mute)}
+.modal{position:absolute;inset:0;background:#0007;display:flex;align-items:flex-end;z-index:20}
+.modal[hidden]{display:none}
+.mbox{background:var(--bg);width:100%;border-radius:20px 20px 0 0;padding:20px 16px calc(20px + env(safe-area-inset-bottom,0px));max-height:90%;overflow:auto}
+.stars{display:flex;justify-content:center;gap:6px;margin:10px 0 14px;direction:ltr}
+.stars button{font-size:38px;line-height:1;color:var(--line)}
+.stars button.on{color:var(--cab)}
+textarea{width:100%;min-height:70px;padding:10px 12px;border-radius:12px;border:1px solid var(--line);background:var(--bg);font:inherit;font-size:16px;color:inherit;resize:vertical}
+.toast{position:absolute;top:70px;left:50%;transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:10px 16px;border-radius:12px;font-weight:700;font-size:15px;z-index:30;max-width:90%;text-align:center;transition:opacity .3s}
+.toast[hidden]{display:none}
+@media(prefers-reduced-motion:reduce){.radar::before,.radar::after{animation:none}}
+</style>
+</head>
+<body>
+<div class="app" id="app">
+  <header class="top">
+    <div class="brand"><i><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#121316" stroke-width="2.4" stroke-linecap="round"><path d="M5 17h14M6 17l1.5-6h9L18 17M8 11l1-4h6l1 4"/><circle cx="8" cy="18" r="1.5"/><circle cx="16" cy="18" r="1.5"/></svg></i>مشوار</div>
+    <button class="chip" id="modeChip" data-act="toggleMode">راكب</button>
+  </header>
+  <main>
+    <section class="view on" id="v-home">
+      <div class="mapw" id="mapw">
+        <svg id="map" preserveAspectRatio="xMidYMid slice" aria-label="خريطة المدينة"></svg>
+        <button class="loc" data-act="locate" aria-label="موقعي"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="4"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3"/></svg></button>
+      </div>
+      <div class="sheet" id="sheet"></div>
+    </section>
+    <section class="view" id="v-trips"><div class="page" id="tripsPage"></div></section>
+    <section class="view" id="v-wallet"><div class="page" id="walletPage"></div></section>
+    <section class="view" id="v-account"><div class="page" id="accountPage"></div></section>
+  </main>
+  <nav class="tabs" id="tabs">
+    <button class="on" data-tab="home"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke-width="2"><path d="M12 21s-7-6.2-7-12a7 7 0 0 1 14 0c0 5.8-7 12-7 12z"/><circle cx="12" cy="9" r="2.5"/></svg>الرئيسية</button>
+    <button data-tab="trips"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke-width="2"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>رحلاتي</button>
+    <button data-tab="wallet"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke-width="2"><rect x="3" y="6" width="18" height="13" rx="3"/><path d="M16 12.5h2M3 10h18"/></svg>المحفظة</button>
+    <button data-tab="account"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke-width="2"><circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/></svg>حسابي</button>
+  </nav>
+  <div class="modal" id="modal" hidden><div class="mbox" id="mbox"></div></div>
+  <div class="toast" id="toast" hidden></div>
+</div>
+<script>
+{
+const G=50,WW=800,WH=1000,KEY='mishwar-v1';
+const PLACES=[
+ {id:'home',name:'البيت',x:200,y:400,k:'ب'},{id:'work',name:'العمل',x:650,y:100,k:'ع'},
+ {id:'down',name:'وسط البلد',x:400,y:350,k:'و'},{id:'uni',name:'الجامعة',x:150,y:150,k:'ج'},
+ {id:'mall',name:'المول التجاري',x:600,y:250,k:'م'},{id:'hosp',name:'المستشفى',x:250,y:600,k:'+'},
+ {id:'stad',name:'الملعب البلدي',x:700,y:550,k:'ل'},{id:'bus',name:'مجمع الباصات',x:500,y:750,k:'ص'},
+ {id:'park',name:'الحديقة العامة',x:100,y:850,k:'ح'},{id:'air',name:'المطار',x:750,y:950,k:'ط'}];
+const ME={name:'موقعي الحالي',x:400,y:500};
+const VEH=[
+ {id:'eco',name:'اقتصادي',seats:4,f:1,note:'سيارة صغيرة • 4 ركاب',col:'#ffc400'},
+ {id:'cmf',name:'مريح',seats:4,f:1.3,note:'سيارة حديثة واسعة • 4 ركاب',col:'#3d7bfd'},
+ {id:'van',name:'عائلي',seats:7,f:1.6,note:'فان • حتى 7 ركاب',col:'#0e9f5b'},
+ {id:'vip',name:'VIP',seats:4,f:2.2,note:'سيارة فاخرة • 4 ركاب',col:'#121316'}];
+const CUR={JOD:{s:'د.أ',r:1},ILS:{s:'₪',r:4.6},USD:{s:'$',r:1.41}};
+const DRIVERS=[
+ {n:'أحمد خليل',car:'تويوتا كورولا',c:'أبيض',p:'21-45873',r:4.9},{n:'محمد عودة',car:'هيونداي إلنترا',c:'فضي',p:'17-30214',r:4.8},
+ {n:'سامر ناصر',car:'كيا سبورتاج',c:'أسود',p:'33-90112',r:4.7},{n:'يوسف حمدان',car:'سكودا أوكتافيا',c:'رمادي',p:'12-66790',r:4.95}];
+const RIDERS=['ليلى','عمر','نور','خالد','رنا','زيد'];
+const $=s=>document.querySelector(s);
+const esc=v=>String(v).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+let seed=7;const rnd=()=>(seed=seed*16807%2147483647)/2147483647;
+const pick=a=>a[Math.floor(Math.random()*a.length)];
+
+const DEF={name:'هيثم',phone:'0790000000',cur:'JOD',wallet:12.5,tx:[{d:Date.now()-864e5*2,a:10,t:'شحن رصيد'},{d:Date.now()-864e5,a:-2.5,t:'رحلة إلى المول التجاري'}],
+ trips:[{d:Date.now()-864e5,from:'البيت',to:'المول التجاري',veh:'اقتصادي',fare:2.5,km:5.5,rate:5,drv:'أحمد خليल'},{d:Date.now()-864e5*3,from:'الجامعة',to:'وسط البلد',veh:'مريح',fare:2.9,km:4.5,rate:4,drv:'سامر ناصر'}],
+ mode:'rider',dEarn:0,dTrips:0,dLog:[]};
+let D;try{D=Object.assign({},DEF,JSON.parse(localStorage.getItem(KEY)||'{}'))}catch(e){D={...DEF}}
+const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(D))}catch(e){}};
+const money=v=>(v*CUR[D.cur].r).toFixed(2)+' '+CUR[D.cur].s;
+
+/* ---------- geometry ---------- */
+const route=(a,b)=>(a.x===b.x||a.y===b.y)?[a,b]:[a,{x:b.x,y:a.y},b];
+const plen=p=>p.reduce((s,q,i)=>i?s+Math.abs(q.x-p[i-1].x)+Math.abs(q.y-p[i-1].y):0,0);
+const km=(a,b)=>plen(route(a,b))/100;
+const mins=k=>Math.max(2,Math.round(k*2.2+1));
+function along(p,d){for(let i=1;i<p.length;i++){const a=p[i-1],b=p[i],l=Math.abs(b.x-a.x)+Math.abs(b.y-a.y);if(d<=l||i===p.length-1){const f=l?Math.min(1,d/l):1;return{x:a.x+(b.x-a.x)*f,y:a.y+(b.y-a.y)*f,ang:Math.atan2(b.y-a.y,b.x-a.x)*180/Math.PI}}d-=l}return{...p[0],ang:0}}
+const snap=v=>Math.round(v/G)*G;
+function named(x,y){const p=PLACES.find(p=>p.x===x&&p.y===y);if(p)return{name:p.name,x,y};let n=PLACES[0],bd=1e9;for(const q of PLACES){const d=Math.abs(q.x-x)+Math.abs(q.y-y);if(d<bd){bd=d;n=q}}return{name:'قرب '+n.name,x,y}}
+function fare(v,k,promo){const base=(0.9+k*0.32+mins(k)*0.04)*v.f;let f=Math.max(1.5*v.f,base);if(promo)f*=0.8;return Math.round(f*20)/20}
+
+/* ---------- state ---------- */
+let S={ph:'idle',field:'to',from:{...ME},to:null,veh:'eco',pax:1,pay:'cash',promo:false,q:'',trip:null};
+let R={ph:'off',req:null,pos:{x:400,y:500},timer:null,cd:0};
+let anim=null; // {pts,len,t0,dur,done,who}
+const carPos={x:0,y:0,ang:0,show:false};
+
+/* ---------- map ---------- */
+const svg=$('#map');
+let vb={x:150,y:250,w:500,h:600},tv={...vb};
+function buildMap(){
+ let h='<rect x="-400" y="-400" width="1600" height="1800" fill="var(--road)"/>';
+ for(let gx=0;gx<WW/G;gx++)for(let gy=0;gy<WH/G;gy++){
+  const park=(gx>=1&&gx<=2&&gy>=16&&gy<=17)||(gx===13&&gy>=10&&gy<=11)||(gx===4&&gy===2);
+  h+=`<rect x="${gx*G+6}" y="${gy*G+6}" width="${G-12}" height="${G-12}" rx="5" fill="var(${park?'--park':rnd()>.5?'--block':'--block2'})"/>`;
+  if(!park&&rnd()>.55)h+=`<rect x="${gx*G+12}" y="${gy*G+12}" width="${10+rnd()*12|0}" height="${10+rnd()*12|0}" rx="2" fill="var(--road)" opacity=".55"/>`}
+ // outer world fill
+ h+='<rect x="-400" y="-400" width="400" height="1800" fill="var(--block2)"/><rect x="800" y="-400" width="400" height="1800" fill="var(--block2)"/><rect x="0" y="-400" width="800" height="400" fill="var(--block2)"/><rect x="0" y="1000" width="800" height="400" fill="var(--block2)"/>';
+ h+='<rect x="391" y="0" width="18" height="1000" fill="var(--ave)"/><rect x="0" y="491" width="800" height="18" fill="var(--ave)"/>';
+ h+='<path d="M400 0V1000M0 500H800" stroke="var(--cab)" stroke-width="1.5" stroke-dasharray="8 8"/>';
+ h+='<g id="amb"></g><g id="dyn"></g>';
+ for(const p of PLACES)h+=`<g transform="translate(${p.x} ${p.y})"><circle r="11" fill="var(--bg)" stroke="var(--ink)" stroke-width="1.5"/><text y="4" text-anchor="middle" style="font-size:11px;stroke-width:0">${p.k}</text><text y="25" text-anchor="middle">${p.name}</text></g>`;
+ h+='<g id="car" style="display:none"><circle r="17" fill="var(--cab)" opacity=".25"/><g id="carb"><rect x="-12" y="-7" width="24" height="14" rx="4" fill="var(--cab)" stroke="#121316" stroke-width="1.5"/><rect x="1" y="-5" width="6" height="10" rx="1.5" fill="#121316" opacity=".75"/><rect x="-9" y="-5" width="4" height="10" rx="1" fill="#121316" opacity=".45"/></g></g>';
+ svg.innerHTML=h}
+const carSvg=(c,s=1)=>`<g transform="scale(${s})"><rect x="-9" y="-5" width="18" height="10" rx="3" fill="${c}" stroke="#121316" stroke-width="1"/><rect x="1" y="-4" width="5" height="8" rx="1" fill="#121316" opacity=".6"/></g>`;
+// ambient cars
+const AMB=Array.from({length:9},()=>{const x=snap(Math.random()*WW),y=snap(Math.random()*WH);return{x,y,fx:x,fy:y,tx:x,ty:y,t:1,c:pick(['#ffc400','#ffc400','#ffffff','#8a8f99'])}});
+function stepAmb(dt){const g=$('#amb');if(!g)return;let h='';for(const a of AMB){a.t+=dt*0.9;if(a.t>=1){a.fx=a.tx;a.fy=a.ty;const d=pick([[G,0],[-G,0],[0,G],[0,-G]]);a.tx=Math.min(WW,Math.max(0,a.fx+d[0]));a.ty=Math.min(WH,Math.max(0,a.fy+d[1]));a.t=0}
+ const x=a.fx+(a.tx-a.fx)*a.t,y=a.fy+(a.ty-a.fy)*a.t,ang=Math.atan2(a.ty-a.fy,a.tx-a.fx)*180/Math.PI;h+=`<g transform="translate(${x.toFixed(1)} ${y.toFixed(1)}) rotate(${ang})">${carSvg(a.c)}</g>`}g.innerHTML=h}
+function drawDyn(){
+ let h='';const pts=[];
+ const mk=(p,col,sq)=>`<g transform="translate(${p.x} ${p.y})"><path d="M0 0 L-9 -16 A10 10 0 1 1 9 -16Z" fill="${col}" stroke="var(--bg)" stroke-width="2"/>${sq?'<rect x="-3.5" y="-25.5" width="7" height="7" fill="var(--bg)"/>':'<circle cy="-22" r="4" fill="var(--bg)"/>'}</g>`;
+ const path=(p,col,dash)=>`<polyline points="${p.map(q=>q.x+','+q.y).join(' ')}" fill="none" stroke="${col}" stroke-width="6" stroke-linejoin="round" stroke-linecap="round" ${dash?'stroke-dasharray="2 10"':''}/>`;
+ if(D.mode==='rider'){
+  const f=S.from,t=S.to;
+  if(t&&['choose','search','ride','done'].includes(S.ph)){h+=path(route(f,t),'var(--ink)');}
+  if(S.ph==='approach'&&anim){h+=path(anim.pts,'var(--ink)',1);}
+  if(S.ph==='approach'||S.ph==='arrived')t&&(h+=path(route(f,t),'var(--mute)'));
+  if(S.ph==='search')h+=`<circle cx="${f.x}" cy="${f.y}" r="40" fill="var(--cab)" opacity=".25"><animate attributeName="r" values="10;70" dur="1.6s" repeatCount="indefinite"/><animate attributeName="opacity" values=".5;0" dur="1.6s" repeatCount="indefinite"/></circle>`;
+  if(S.ph==='idle'||S.ph==='plan'){h+=`<circle cx="${f.x}" cy="${f.y}" r="9" fill="#3d7bfd" stroke="var(--bg)" stroke-width="3"/>`}else h+=mk(f,'var(--go)');
+  if(t)h+=mk(t,'var(--stop)',1);
+  pts.push(f);if(t)pts.push(t);if(anim)pts.push(...anim.pts);
+ }else{
+  const r=R.req;
+  if(r){h+=path(route(r.from,r.to),'var(--ink)');if(R.ph==='toPickup'&&anim)h+=path(anim.pts,'var(--ink)',1);h+=mk(r.from,'var(--go)')+mk(r.to,'var(--stop)',1);pts.push(r.from,r.to)}
+  pts.push(R.pos);
+ }
+ $('#dyn').innerHTML=h;
+ fit(pts.length?pts:[S.from]);
+}
+function fit(pts){
+ const box=svg.getBoundingClientRect();const ar=(box.width||1)/(box.height||1);
+ let x0=Math.min(...pts.map(p=>p.x)),x1=Math.max(...pts.map(p=>p.x)),y0=Math.min(...pts.map(p=>p.y)),y1=Math.max(...pts.map(p=>p.y));
+ const pad=70;let w=Math.max(320,x1-x0+pad*2),h=Math.max(320,y1-y0+pad*2+30);
+ if(w/h<ar)w=h*ar;else h=w/ar;
+ tv={x:(x0+x1)/2-w/2,y:(y0+y1)/2-h/2-10,w,h}}
+let last=performance.now();
+function loop(now){
+ const dt=Math.min(.05,(now-last)/1000);last=now;
+ for(const k of['x','y','w','h'])vb[k]+=(tv[k]-vb[k])*Math.min(1,dt*4);
+ svg.setAttribute('viewBox',`${vb.x.toFixed(1)} ${vb.y.toFixed(1)} ${vb.w.toFixed(1)} ${vb.h.toFixed(1)}`);
+ stepAmb(dt);
+ const car=$('#car');
+ if(anim){const f=Math.min(1,(now-anim.t0)/anim.dur),p=along(anim.pts,f*anim.len);Object.assign(carPos,p,{show:true});
+  if(D.mode==='driver')R.pos={x:p.x,y:p.y};
+  const left=(1-f)*anim.len/100,e=$('#etaV'),b=$('#etaB');if(e)e.textContent=Math.max(1,Math.ceil(left*2.2))+' دقيقة';if(b)b.style.width=(f*100)+'%';
+  if(f>=1){const d=anim.done;anim=null;d&&d()}}
+ if(car){car.style.display=carPos.show?'':'none';if(carPos.show){car.setAttribute('transform',`translate(${carPos.x.toFixed(1)} ${carPos.y.toFixed(1)})`);$('#carb').setAttribute('transform',`rotate(${carPos.ang})`)}}
+ requestAnimationFrame(loop)}
+function run(pts,dur,done){anim={pts,len:plen(pts),t0:performance.now(),dur,done};drawDyn()}
+svg.addEventListener('click',e=>{
+ if(D.mode!=='rider'||!['idle','plan','choose'].includes(S.ph))return;
+ const p=svg.createSVGPoint();p.x=e.clientX;p.y=e.clientY;const q=p.matrixTransform(svg.getScreenCTM().inverse());
+ const x=Math.min(WW,Math.max(0,snap(q.x))),y=Math.min(WH,Math.max(0,snap(q.y)));
+ setPoint(named(x,y))});
+function setPoint(pt){
+ if(S.ph==='plan'&&S.field==='from'){S.from=pt;S.field='to'}else S.to=pt;
+ if(S.to&&S.to.x===S.from.x&&S.to.y===S.from.y){toast('نقطة الانطلاق والوجهة متطابقتان');S.to=null;S.ph='plan';return render()}
+ S.ph=S.to?'choose':'plan';render()}
+
+/* ---------- rider sheet ---------- */
+const V=()=>VEH.find(v=>v.id===S.veh);
+function vIcon(c){return`<svg width="54" height="34" viewBox="0 0 54 34"><path d="M6 24c0-5 2-7 6-8l6-7c1-1 2-2 4-2h12c2 0 3 1 4 2l5 7c6 1 7 3 7 8v2H6z" fill="${c}" stroke="#121316" stroke-width="1.5"/><path d="M19 15l4-6h10l4 6z" fill="#121316" opacity=".55"/><circle cx="15" cy="26" r="5" fill="#121316"/><circle cx="41" cy="26" r="5" fill="#121316"/><circle cx="15" cy="26" r="2" fill="#bbb"/><circle cx="41" cy="26" r="2" fill="#bbb"/></svg>`}
+function riderSheet(){
+ const sh=$('#sheet');
+ if(S.ph==='idle'){
+  sh.innerHTML=`<div class="handle"></div><h2>أهلاً ${esc(D.name)}، وين رايح اليوم؟</h2>
+  <button class="search" data-act="plan"><b></b>إلى أين؟</button>
+  <div class="quick">${PLACES.slice(0,6).map(p=>`<button data-place="${p.id}">${p.name}</button>`).join('')}</div>
+  <div class="banner"><span>خصم 20% على رحلتك</span><code>WELCOME</code></div>`;return}
+ if(S.ph==='plan'){
+  const q=S.q.trim(),list=PLACES.filter(p=>!q||p.name.includes(q));
+  const ref=S.field==='from'?S.to||S.from:S.from;
+  sh.innerHTML=`<div class="handle"></div><h2>حدد مشوارك</h2>
+  <div class="fields"><button class="fld ${S.field==='from'?'act':''}" data-field="from"><i class="dot"></i><span>من</span><strong>${esc(S.from.name)}</strong></button>
+  <button class="fld ${S.field==='to'?'act':''}" data-field="to"><i class="sq"></i><span>إلى</span><strong>${S.to?esc(S.to.name):'<em class="ph">اختر الوجهة</em>'}</strong></button>
+  <button class="swap" data-act="swap" aria-label="تبديل"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M7 4v16M3 8l4-4 4 4M17 20V4M13 16l4 4 4-4"/></svg></button></div>
+  <input class="inp" id="q" placeholder="ابحث عن مكان…" value="${esc(S.q)}" autocomplete="off">
+  <p class="mute" style="margin:2px 0 6px">أو اضغط على أي شارع في الخريطة لتحديد ${S.field==='from'?'نقطة الانطلاق':'الوجهة'}</p>
+  <ul class="list">${S.field==='from'?`<li><button data-act="useMe"><span class="pin" style="color:#3d7bfd">◎</span><span class="nm">موقعي الحالي</span></button></li>`:''}${list.map(p=>`<li><button data-place="${p.id}"><span class="pin">${p.k}</span><span class="nm">${p.name}</span><span class="km">${km(ref,p).toFixed(1)} كم</span></button></li>`).join('')||'<li class="empty">لا توجد نتائج</li>'}</ul>
+  <button class="ghost" data-act="home">رجوع</button>`;
+  const i=$('#q');i.oninput=()=>{S.q=i.value;const pos=i.selectionStart;riderSheet();const n=$('#q');n.focus();n.setSelectionRange(pos,pos)};return}
+ if(S.ph==='choose'){
+  const k=km(S.from,S.to),m=mins(k),v=V(),f=fare(v,k,S.promo),bal=D.wallet;
+  sh.innerHTML=`<div class="handle"></div>
+  <div class="sum"><span class="r">${esc(S.from.name)} ← ${esc(S.to.name)}</span><button class="link" data-act="plan">تعديل</button></div>
+  <p class="mute" style="margin:8px 0 0">${k.toFixed(1)} كم • حوالي ${m} دقيقة</p>
+  <div class="veh">${VEH.map((x,i)=>{const fx=fare(x,k,S.promo),dis=S.pax>x.seats;return`<button class="vc ${x.id===S.veh?'on':''}" data-veh="${x.id}" ${dis?'disabled':''}>${vIcon(x.col)}<span class="t"><b>${x.name}</b><small>${x.note} • يصل خلال ${2+i*2} د</small></span><span class="p">${money(fx)}${S.promo?`<s>${money(fx/0.8)}</s>`:''}</span></button>`}).join('')}</div>
+  <div class="row"><label>عدد الركاب</label><div class="step"><button data-act="pax-">−</button><b>${S.pax}</b><button data-act="pax+">+</button></div></div>
+  <div class="row"><label>الدفع</label><div class="seg">${[['cash','نقداً'],['card','بطاقة'],['wallet','المحفظة • '+money(bal)]].map(([id,l])=>`<button class="${S.pay===id?'on':''}" data-pay="${id}">${l}</button>`).join('')}</div></div>
+  <form class="promo" id="promoF"><input id="promo" placeholder="كود خصم" value="${S.promo?'WELCOME':''}" ${S.promo?'disabled':''} autocomplete="off"><button>${S.promo?'مُفعّل':'تطبيق'}</button></form>
+  <button class="cta" data-act="request"><span>اطلب ${v.name}</span><span>${money(f)}</span></button>`;
+  $('#promoF').onsubmit=e=>{e.preventDefault();const c=$('#promo').value.trim().toUpperCase();if(S.promo)return;if(c==='WELCOME'){S.promo=true;toast('تم تطبيق خصم 20%');render()}else toast('الكود غير صحيح')};return}
+ if(S.ph==='search'){
+  sh.innerHTML=`<div class="handle"></div><div class="center"><div class="radar"><i>${carSvg('#121316',1.4).replace('<g','<svg width="30" height="20" viewBox="-12 -8 24 16"><g').replace(/<\/g>$/,'</g></svg>')}</i></div><h2>جاري البحث عن سائق قريب…</h2><p class="mute">${V().name} • ${money(S.trip.fare)} • ${payName(S.pay)}</p></div><button class="ghost red" data-act="cancel">إلغاء الطلب</button>`;return}
+ if(['approach','arrived','ride'].includes(S.ph)){
+  const t=S.trip,d=t.drv,title={approach:'السائق في الطريق إليك',arrived:'السائق وصل، بانتظارك',ride:'في الطريق إلى وجهتك'}[S.ph];
+  sh.innerHTML=`<div class="handle"></div><div class="eta"><h2 style="margin:0">${title}</h2>${S.ph==='arrived'?'<b>الآن</b>':'<b id="etaV">…</b>'}</div>
+  <div class="bar"><i id="etaB" style="width:${S.ph==='arrived'?100:0}%"></i></div>
+  <div class="drv"><span class="av">${d.n[0]}</span><span class="t"><b>${d.n}</b><span class="mute">★ ${d.r} • ${d.car} ${d.c}</span></span><span class="plate">${d.p}</span></div>
+  <div class="acts"><button data-act="call">اتصال</button><button data-act="msg">رسالة</button><button data-act="share">مشاركة الرحلة</button></div>
+  <dl class="kv"><dt>من</dt><dd>${esc(t.from.name)}</dd><dt>إلى</dt><dd>${esc(t.to.name)}</dd><dt>الأجرة</dt><dd>${money(t.fare)} • ${payName(t.pay)}</dd><dt>كود الأمان</dt><dd>${t.pin}</dd></dl>
+  ${S.ph==='arrived'?'<button class="cta dark" data-act="startRide">ركبت، ابدأ الرحلة</button>':''}
+  ${S.ph==='ride'?'<button class="ghost red" data-act="sos">طوارئ</button>':'<button class="ghost red" data-act="cancel">إلغاء الرحلة</button>'}`}
+}
+const payName=p=>({cash:'نقداً',card:'بطاقة',wallet:'المحفظة'}[p]);
+
+/* ---------- rider flow ---------- */
+function request(){
+ const k=km(S.from,S.to),v=V(),f=fare(v,k,S.promo);
+ if(S.pay==='wallet'&&D.wallet<f)return toast('رصيد المحفظة غير كافٍ، اشحن رصيدك أو اختر طريقة أخرى');
+ S.trip={from:S.from,to:S.to,veh:v,fare:f,km:k,pay:S.pay,drv:pick(DRIVERS),pin:String(1000+Math.random()*9000|0)};
+ S.ph='search';render();
+ S.tm=setTimeout(()=>{
+  const t=S.trip,sx=snap(Math.min(WW,Math.max(0,t.from.x+(Math.random()>.5?1:-1)*(150+Math.random()*150)))),sy=snap(Math.min(WH,Math.max(0,t.from.y+(Math.random()>.5?1:-1)*(100+Math.random()*150))));
+  const pts=route({x:sx,y:sy},t.from);S.ph='approach';toast(`${t.drv.n} قبل طلبك`);
+  render();run(pts,Math.min(12000,Math.max(5000,plen(pts)*20)),()=>{S.ph='arrived';toast('السائق وصل إلى موقعك');render()});
+ },2600+Math.random()*1500)}
+function startRide(){S.ph='ride';render();const pts=route(S.trip.from,S.trip.to);run(pts,Math.min(18000,Math.max(7000,plen(pts)*16)),finish)}
+function finish(){S.ph='done';render();
+ let rate=5,tip=0;
+ const draw=()=>{$('#mbox').innerHTML=`<h2 class="center">وصلت بالسلامة</h2><p class="center mute">${esc(S.trip.to.name)} • ${S.trip.km.toFixed(1)} كم</p>
+ <div class="center" style="font-size:40px;font-weight:800">${money(S.trip.fare+tip)}</div>
+ <p class="center mute">كيف كانت رحلتك مع ${S.trip.drv.n}؟</p>
+ <div class="stars">${[1,2,3,4,5].map(i=>`<button data-star="${i}" class="${i<=rate?'on':''}" aria-label="${i}">★</button>`).join('')}</div>
+ <div class="row" style="margin-top:0"><label>إكرامية</label><div class="seg">${[0,0.5,1,2].map(t=>`<button data-tip="${t}" class="${t===tip?'on':''}">${t?money(t):'بدون'}</button>`).join('')}</div></div>
+ <textarea id="cmt" placeholder="ملاحظة للسائق (اختياري)" style="margin-top:12px"></textarea>
+ <button class="cta dark" id="rateOk">إرسال التقييم</button>`;
+ $('#mbox').onclick=e=>{const s=e.target.closest('[data-star]'),t=e.target.closest('[data-tip]');if(s){rate=+s.dataset.star;draw()}if(t){tip=+t.dataset.tip;draw()}if(e.target.id==='rateOk')done(rate,tip)}};
+ draw();$('#modal').hidden=false}
+function done(rate,tip){
+ const t=S.trip,total=t.fare+tip;
+ if(t.pay==='wallet'){D.wallet=Math.round((D.wallet-total)*100)/100;D.tx.unshift({d:Date.now(),a:-total,t:'رحلة إلى '+t.to.name})}
+ D.trips.unshift({d:Date.now(),from:t.from.name,to:t.to.name,veh:t.veh.name,fare:total,km:t.km,rate,drv:t.drv.n});save();
+ $('#modal').hidden=true;carPos.show=false;S={...S,ph:'idle',to:null,trip:null,promo:false,from:{...t.to}};toast('شكراً لك! تم حفظ الرحلة');render()}
+function cancel(){
+ confirmBox('إلغاء الرحلة؟','لن يتم احتساب أي رسوم لأن السائق لم يبدأ الرحلة بعد.','نعم، ألغِ','تراجع',()=>{clearTimeout(S.tm);anim=null;carPos.show=false;S.ph='choose';S.trip=null;toast('تم إلغاء الرحلة');render()})}
+function confirmBox(t,p,ok,no,fn){$('#mbox').innerHTML=`<h2>${t}</h2><p class="mute">${p}</p><button class="cta dark" id="cOk">${ok}</button><button class="ghost" id="cNo">${no}</button>`;$('#mbox').onclick=e=>{if(e.target.id==='cOk'){$('#modal').hidden=true;fn()}if(e.target.id==='cNo')$('#modal').hidden=true};$('#modal').hidden=false}
+
+/* ---------- driver ---------- */
+function driverSheet(){
+ const sh=$('#sheet');const st=`<div class="stats"><div class="stat"><small>أرباح اليوم</small><b>${money(D.dEarn)}</b></div><div class="stat"><small>الرحلات</small><b>${D.dTrips}</b></div><div class="stat"><small>تقييمك</small><b>★ 4.9</b></div></div>`;
+ if(R.ph==='off'){sh.innerHTML=`<div class="handle"></div><h2>أنت غير متصل</h2><p class="mute">اتصل لتبدأ باستقبال طلبات الركاب القريبين منك.</p>${st}<button class="cta dark" data-act="online">ابدأ استقبال الطلبات</button>`;return}
+ if(R.ph==='wait'){sh.innerHTML=`<div class="handle"></div><div class="center"><div class="radar"><i></i></div><h2>متصل، بانتظار طلب…</h2></div>${st}<button class="ghost" data-act="offline">إيقاف الاستقبال</button>`;return}
+ const r=R.req;
+ if(R.ph==='req'){sh.innerHTML=`<div class="handle"></div><div class="req"><div class="eta"><h2 style="margin:0">طلب جديد</h2><b>${money(r.fare)}</b></div>
+  <div class="bar"><i id="cdB" style="width:100%;transition:width 1s linear"></i></div>
+  <dl class="kv" style="margin-top:0"><dt>الراكب</dt><dd>${r.rider} • ★ ${r.rr}</dd><dt>الانطلاق</dt><dd>${r.from.name} • ${r.pk.toFixed(1)} كم منك</dd><dt>الوجهة</dt><dd>${r.to.name}</dd><dt>المسافة</dt><dd>${r.km.toFixed(1)} كم • ${mins(r.km)} دقيقة</dd><dt>صافي ربحك</dt><dd>${money(r.fare*0.8)}</dd></dl>
+  <button class="cta" data-act="accept"><span>قبول الطلب</span><span id="cdT">${R.cd}</span></button><button class="ghost" data-act="decline">رفض</button></div>`;return}
+ const title={toPickup:'في الطريق إلى '+r.rider,atPickup:'وصلت، بانتظار '+r.rider,onTrip:'في الطريق إلى '+r.to.name}[R.ph];
+ sh.innerHTML=`<div class="handle"></div><div class="eta"><h2 style="margin:0">${title}</h2>${R.ph==='atPickup'?'':'<b id="etaV">…</b>'}</div><div class="bar"><i id="etaB" style="width:${R.ph==='atPickup'?100:0}%"></i></div>
+ <div class="drv"><span class="av">${r.rider[0]}</span><span class="t"><b>${r.rider}</b><span class="mute">${R.ph==='onTrip'?'الوجهة: '+r.to.name:'الانطلاق: '+r.from.name}</span></span><b>${money(r.fare)}</b></div>
+ ${R.ph==='atPickup'?'<button class="cta dark" data-act="dStart">تحقق الكود وابدأ الرحلة</button>':''}`}
+function scheduleReq(){clearTimeout(R.timer);R.timer=setTimeout(()=>{if(R.ph!=='wait')return;
+ const rp=()=>({x:snap(Math.random()*WW),y:snap(Math.random()*WH)});let f=rp(),t=rp();while(km(f,t)<2)t=rp();
+ f=named(f.x,f.y);t=named(t.x,t.y);const k=km(f,t);
+ R.req={from:f,to:t,km:k,pk:km(R.pos,f),fare:fare(pick(VEH.slice(0,3)),k),rider:pick(RIDERS),rr:(4.5+Math.random()*.5).toFixed(1)};
+ R.ph='req';R.cd=15;render();
+ R.cdi=setInterval(()=>{R.cd--;const t=$('#cdT'),b=$('#cdB');if(t)t.textContent=R.cd;if(b)b.style.width=(R.cd/15*100)+'%';if(R.cd<=0){clearInterval(R.cdi);toast('انتهت مهلة الطلب');R.req=null;R.ph='wait';render();scheduleReq()}},1000)
+},3500+Math.random()*4000)}
+function dAccept(){clearInterval(R.cdi);R.ph='toPickup';render();const p=route({x:snap(R.pos.x),y:snap(R.pos.y)},R.req.from);run(p,Math.min(10000,Math.max(4000,plen(p)*16)),()=>{R.ph='atPickup';render()})}
+function dStart(){R.ph='onTrip';render();const p=route(R.req.from,R.req.to);run(p,Math.min(15000,Math.max(6000,plen(p)*14)),()=>{
+ const net=Math.round(R.req.fare*0.8*100)/100;D.dEarn+=net;D.dTrips++;D.dLog.unshift({d:Date.now(),from:R.req.from.name,to:R.req.to.name,fare:net,rider:R.req.rider});save();
+ toast('أنهيت الرحلة +'+money(net));R.req=null;R.ph='wait';render();scheduleReq()})}
+
+/* ---------- pages ---------- */
+const fmtD=d=>new Date(d).toLocaleDateString('ar',{weekday:'short',day:'numeric',month:'short'})+' • '+new Date(d).toLocaleTimeString('ar',{hour:'2-digit',minute:'2-digit'});
+function tripsPage(){
+ const rows=D.mode==='driver'?D.dLog.map(t=>`<div class="trip"><b>${esc(t.from)} ← ${esc(t.to)}</b><span class="f">+${money(t.fare)}</span><small>${fmtD(t.d)} • الراكب ${esc(t.rider)}</small></div>`):D.trips.map(t=>`<div class="trip"><b>${esc(t.from)} ← ${esc(t.to)}</b><span class="f">${money(t.fare)}</span><small>${fmtD(t.d)} • ${esc(t.veh)} • ${t.km.toFixed(1)} كم • ${'★'.repeat(t.rate)}</small></div>`);
+ $('#tripsPage').innerHTML=`<h1>${D.mode==='driver'?'رحلاتي كسائق':'رحلاتي'}</h1>${rows.join('')||'<p class="empty">لا توجد رحلات بعد. اطلب أول مشوار من الرئيسية.</p>'}`}
+function walletPage(){
+ $('#walletPage').innerHTML=`<h1>المحفظة</h1><div class="wallet"><small>الرصيد المتاح</small><b>${money(D.wallet)}</b></div>
+ <h3>شحن الرصيد</h3><div class="addf">${[5,10,20].map(a=>`<button data-add="${a}">+ ${money(a)}</button>`).join('')}</div>
+ <p class="mute">شحن تجريبي: لا يتم خصم أي مبلغ حقيقي.</p>
+ <h3>الحركات</h3>${D.tx.map(t=>`<div class="trip"><b>${esc(t.t)}</b><span class="f" style="color:var(${t.a>0?'--go':'--ink'})">${t.a>0?'+':''}${money(t.a)}</span><small>${fmtD(t.d)}</small></div>`).join('')||'<p class="empty">لا توجد حركات</p>'}`}
+function accountPage(){
+ $('#accountPage').innerHTML=`<h1>حسابي</h1>
+ <div class="set"><label for="nm">الاسم</label><input type="text" id="nm" value="${esc(D.name)}"></div>
+ <div class="set"><label for="ph">الهاتف</label><input type="tel" id="ph" value="${esc(D.phone)}" dir="ltr"></div>
+ <div class="set"><label>العملة</label><div class="seg">${Object.keys(CUR).map(c=>`<button data-cur="${c}" class="${D.cur===c?'on':''}">${CUR[c].s}</button>`).join('')}</div></div>
+ <div class="set"><label>وضع السائق</label><button class="tog ${D.mode==='driver'?'on':''}" data-act="toggleMode" aria-label="وضع السائق"></button></div>
+ <button class="ghost red" data-act="reset" style="margin-top:20px">مسح جميع البيانات</button>
+ <p class="mute center" style="margin-top:16px">مشوار • نسخة تجريبية، الخريطة والسائقون محاكاة.</p>`;
+ $('#nm').onchange=e=>{D.name=e.target.value.trim()||'ضيف';save();toast('تم حفظ الاسم')};
+ $('#ph').onchange=e=>{D.phone=e.target.value.trim();save();toast('تم حفظ الرقم')}}
+
+/* ---------- render & events ---------- */
+let tab='home';
+function render(){
+ $('#modeChip').textContent=D.mode==='driver'?'سائق':'راكب';$('#modeChip').className='chip'+(D.mode==='driver'?' drv':'');
+ D.mode==='driver'?driverSheet():riderSheet();drawDyn();
+ if(tab==='trips')tripsPage();if(tab==='wallet')walletPage();if(tab==='account')accountPage()}
+let tt;function toast(m){const t=$('#toast');t.textContent=m;t.hidden=false;clearTimeout(tt);tt=setTimeout(()=>t.hidden=true,2600)}
+function busy(){return D.mode==='rider'?['search','approach','arrived','ride','done'].includes(S.ph):['req','toPickup','atPickup','onTrip'].includes(R.ph)}
+function toggleMode(){if(busy())return toast('أنهِ الرحلة الحالية أولاً');D.mode=D.mode==='driver'?'rider':'driver';save();anim=null;carPos.show=D.mode==='driver';Object.assign(carPos,R.pos,{ang:0});
+ if(D.mode==='rider'){clearTimeout(R.timer);R.ph='off'}S.ph='idle';S.to=null;toast(D.mode==='driver'?'تم التبديل إلى وضع السائق':'تم التبديل إلى وضع الراكب');render()}
+document.addEventListener('click',e=>{
+ const b=e.target.closest('button,[data-place]');if(!b||b.closest('#mbox'))return;
+ const d=b.dataset;
+ if(d.tab){tab=d.tab;document.querySelectorAll('.tabs button').forEach(x=>x.classList.toggle('on',x===b));document.querySelectorAll('.view').forEach(v=>v.classList.toggle('on',v.id==='v-'+tab));render();if(tab==='home')requestAnimationFrame(drawDyn);return}
+ if(d.place){const p=PLACES.find(x=>x.id===d.place);if(S.ph==='idle')S.ph='plan';S.q='';setPoint({name:p.name,x:p.x,y:p.y});return}
+ if(d.field){S.field=d.field;render();return}
+ if(d.veh){S.veh=d.veh;render();return}
+ if(d.pay){S.pay=d.pay;render();return}
+ if(d.cur){D.cur=d.cur;save();render();return}
+ if(d.add){D.wallet=Math.round((D.wallet+ +d.add)*100)/100;D.tx.unshift({d:Date.now(),a:+d.add,t:'شحن رصيد'});save();toast('تم شحن '+money(+d.add));render();return}
+ const A={
+  plan:()=>{S.ph='plan';S.field='to';S.q='';render()},home:()=>{S.ph='idle';S.to=null;render()},
+  swap:()=>{if(!S.to)return;[S.from,S.to]=[S.to,S.from];render()},useMe:()=>setPoint({...ME}),
+  locate:()=>{if(D.mode==='rider'&&['idle','plan'].includes(S.ph)){S.from={...ME};render()}drawDyn()},
+  'pax-':()=>{S.pax=Math.max(1,S.pax-1);render()},'pax+':()=>{S.pax=Math.min(7,S.pax+1);if(S.pax>V().seats)S.veh='van';render()},
+  request,cancel,startRide,
+  call:()=>toast('رقم السائق: 0790000000 (تجريبي)'),msg:()=>toast('السائق: أنا قريب، دقيقتين وبكون عندك'),
+  share:()=>{const txt=`رحلتي مع مشوار: ${S.trip.drv.n} • ${S.trip.drv.car} • ${S.trip.drv.p}`;try{navigator.clipboard.writeText(txt).then(()=>toast('تم نسخ تفاصيل الرحلة'),()=>toast(txt))}catch(err){toast(txt)}},
+  sos:()=>confirmBox('مساعدة طارئة','في حالة الطوارئ اتصل بالرقم 911. سيتم إرسال موقعك وتفاصيل الرحلة لجهات الاتصال (محاكاة).','فهمت','إغلاق',()=>{}),
+  toggleMode,online:()=>{R.ph='wait';carPos.show=true;Object.assign(carPos,R.pos);render();scheduleReq()},offline:()=>{clearTimeout(R.timer);R.ph='off';render()},
+  accept:dAccept,decline:()=>{clearInterval(R.cdi);R.req=null;R.ph='wait';render();scheduleReq()},dStart,
+  reset:()=>confirmBox('مسح جميع البيانات؟','سيتم حذف الرحلات والمحفظة والإعدادات من هذا الجهاز.','مسح','تراجع',()=>{try{localStorage.removeItem(KEY)}catch(e){}D=JSON.parse(JSON.stringify(DEF));D.trips=[];D.tx=[];save();toast('تم مسح البيانات');render()})};
+ if(d.act&&A[d.act])A[d.act]()});
+$('#modal').addEventListener('click',e=>{if(e.target.id==='modal'&&S.ph!=='done')$('#modal').hidden=true});
+new ResizeObserver(()=>drawDyn()).observe($('#mapw'));
+buildMap();
+if(D.mode==='driver'){carPos.show=true;Object.assign(carPos,R.pos)}
+render();vb={...tv};requestAnimationFrame(loop);
+}
+</script>
+</body>
+</html>
