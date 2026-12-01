@@ -52,11 +52,13 @@ const Auth = {
     } else if (s.screen === 'resetSent') {
       r.innerHTML = `<div class="auth">${back}<div class="sqi lime">${ic('checkCircle', 32)}</div><h1 class="center">تم التحقق</h1><p class="mute center">طلب إعادة التعيين قيد المعالجة</p><div class="sqi lime">${ic('checkCircle', 32)}</div><h3 class="center">تم التحقق من رقمك</h3><p class="mute center">تم إرسال طلب إعادة تعيين كلمة المرور إلى الدعم وسيتم التواصل معك قريباً.</p><button class="btn lime" data-a="login">العودة لتسجيل الدخول</button></div>`;
     } else if (s.screen === 'otp') {
-      r.innerHTML = `<div class="auth">${back}<div class="sqi">${ic('msg', 30)}</div><h1>رمز التحقق</h1><p class="mute">أرسلنا رمزاً من 4 أرقام إلى رقمك</p>${err}<form id="f" class="form"><div class="otp">${[0, 1, 2, 3].map(i => `<input inputmode="numeric" maxlength="1" data-o="${i}" dir="ltr" aria-label="رقم ${i + 1}">`).join('')}</div><button class="btn lime">تحقق</button><p class="mute sm center">نسخة تجريبية: الرمز هو <b class="num lime-t">${s.otp.code}</b></p></form></div>`;
+      const c = s.otp.code;
+      r.innerHTML = `<div class="auth">${back}<div class="sms" role="status"><div class="row between"><b class="row gap">${ic('msg', 18)} رسالة نصية • مشوار</b><small>الآن</small></div><p>رمز التحقق الخاص بك هو:</p><div class="code num" dir="ltr">${c.split('').map(d => `<span>${d}</span>`).join('')}</div><button class="btn lime sm" data-a="fillOtp">${ic('check', 18)} تعبئة الرمز تلقائياً</button></div><h1>رمز التحقق</h1><p class="mute">أدخل الرمز المكوّن من 4 أرقام المرسل إلى <span class="num" dir="ltr">${esc(s.reg.phone || '')}</span></p>${err}<form id="f" class="form"><div class="otp">${[0, 1, 2, 3].map(i => `<input inputmode="numeric" maxlength="1" data-o="${i}" dir="ltr" aria-label="رقم ${i + 1}">`).join('')}</div><button class="btn lime">تحقق</button><button type="button" class="lnk center-b" data-a="resend">${ic('refresh', 14)} إعادة إرسال الرمز</button></form></div>`;
       const ins = $$('[data-o]'); ins[0].focus();
       ins.forEach((i, k) => { i.oninput = () => { i.value = i.value.replace(/\D/g, ''); if (i.value && ins[k + 1]) ins[k + 1].focus(); }; i.onkeydown = e => { if (e.key === 'Backspace' && !i.value && ins[k - 1]) ins[k - 1].focus(); }; });
       $('#f').onsubmit = e => { e.preventDefault(); const v = ins.map(i => i.value).join(''); if (v !== s.otp.code) { s.err = 'الرمز غير صحيح'; return this.render(); } const cb = s.otp.cb; s.err = ''; cb(); };
     }
+    $$('input[type=password]', r).forEach(i => { const b = document.createElement('button'); b.type = 'button'; b.className = 'eye'; b.setAttribute('aria-label', 'إظهار كلمة المرور'); b.innerHTML = ic('eye', 18); b.onclick = () => { const v = i.type === 'password'; i.type = v ? 'text' : 'password'; b.innerHTML = ic(v ? 'eyeOff' : 'eye', 18); }; i.after(b); });
     $$('[data-a]', r).forEach(b => b.onclick = e => { e.preventDefault(); this.act(b.dataset.a); });
   },
   otp(cb) { const prev = this.st.screen; this.st.otp = { code: String(1000 + Math.floor(Math.random() * 9000)), cb, prev }; this.go('otp'); },
@@ -74,6 +76,8 @@ const Auth = {
   act(a) {
     const s = this.st;
     if (a === 'login') return this.go('login');
+    if (a === 'fillOtp') { $$('[data-o]').forEach((x, k) => x.value = s.otp.code[k]); return; }
+    if (a === 'resend') { s.otp.code = String(1000 + Math.floor(Math.random() * 9000)); s.err = ''; toast('تم إرسال رمز جديد', 'ok'); return this.render(); }
     if (a === 'loginWith') return this.go('login', { reg: { phone: s.reg.phone } });
     if (a === 'wipe') return ask('مسح بيانات التجربة؟', 'سيتم حذف كل الحسابات والرحلات المحفوظة في هذا المتصفح وإرجاع البيانات التجريبية الأصلية.', 'مسح', true).then(ok => { if (ok) { DB.reset(); toast('تم مسح البيانات', 'ok'); this.go('login'); } });
     if (a === 'regRider') return this.go('rider', { reg: {} });
