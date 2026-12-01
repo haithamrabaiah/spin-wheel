@@ -34,7 +34,7 @@ const Auth = {
       let body = '';
       if (s.step === 0) body = `<form id="f" class="form"><label for="nm">الاسم *</label><div class="inp"><input id="nm" required value="${esc(s.reg.name || '')}"></div>
         <label for="ph">رقم الهاتف *</label><div class="inp"><input id="ph" type="tel" dir="ltr" placeholder="07XXXXXXXX" required value="${esc(s.reg.phone || '')}"></div>
-        <label for="cmk">نوع السيارة *</label><div class="inp">${ic('car', 18)}<select id="cmk" required><option value="">اختر نوع السيارة</option>${Object.keys(CAR_MAKES).map(m => `<option ${s.reg.make === m ? 'selected' : ''}>${m}</option>`).join('')}<option value="other" ${s.reg.make === 'other' ? 'selected' : ''}>نوع آخر</option></select></div>
+        <label for="cmk">نوع السيارة *</label><div class="inp">${ic('car', 18)}<select id="cmk" required><option value="">اختر نوع السيارة</option>${Object.entries(CAR_GROUPS).map(([g, makes]) => `<optgroup label="السيارات ${g}">${Object.keys(makes).map(m => `<option ${s.reg.make === m ? 'selected' : ''}>${m}</option>`).join('')}</optgroup>`).join('')}<option value="other" ${s.reg.make === 'other' ? 'selected' : ''}>نوع آخر</option></select></div>
         <div id="cmw"></div>
         <label for="cy">سنة الصنع *</label><div class="inp">${ic('clock', 18)}<select id="cy" required><option value="">اختر سنة الصنع</option>${CAR_YEARS.map(y => `<option ${+s.reg.year === y ? 'selected' : ''}>${y}</option>`).join('')}</select></div>
         <small class="mute">تُقبل السيارات من سنة 2011 وأحدث</small>
