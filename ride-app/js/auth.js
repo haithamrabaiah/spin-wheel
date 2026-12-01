@@ -2,12 +2,12 @@
 const Auth = {
   st: { screen: 'login', step: 0, reg: {}, docs: {}, err: '', otp: null },
   mount(root) { this.root = root; this.render(); },
-  go(screen, extra = {}) { Object.assign(this.st, { screen, err: '', step: 0 }, extra); this.render(); },
+  go(screen, extra = {}) { Object.assign(this.st, { screen, err: '', errAct: '', step: 0 }, extra); this.render(); },
   lockKey: p => 'mishwar.lock.' + p,
   render() {
     const s = this.st, r = this.root;
     const back = `<button class="icbtn back" data-a="login" aria-label="رجوع">${ic('chevL', 22)}</button>`;
-    const err = s.err ? `<div class="alert bad">${esc(s.err)}</div>` : '';
+    const err = s.err ? `<div class="alert bad">${esc(s.err)}${s.errAct ? `<div class="row gap wrap" style="margin-top:10px"><button class="btn sm lime" data-a="loginWith">تسجيل الدخول بهذا الرقم</button><button class="btn sm ghost" data-a="forgot">نسيت كلمة المرور</button></div>` : ''}</div>` : '';
     if (s.screen === 'login') {
       r.innerHTML = `<div class="auth"><div class="logo">${ic('car', 30, 2)}</div><h1>مرحبًا بعودتك</h1><p class="mute">سجّل الدخول برقم هاتفك وكلمة المرور</p>${err}
       <form id="f" class="form"><label for="ph">رقم الهاتف</label><div class="inp">${ic('phone', 18)}<input id="ph" type="tel" inputmode="tel" dir="ltr" placeholder="07XXXXXXXX" value="${esc(s.reg.phone || '')}" autocomplete="tel" required></div>
@@ -18,7 +18,7 @@ const Auth = {
       <button class="regc" data-a="regRider"><span class="sq lime">${ic('nav', 24)}</span><span><b>تسجيل كراكب</b><small>احصل على رحلاتك</small></span></button>
       <button class="regc" data-a="regCaptain"><span class="sq">${ic('car', 24)}</span><span><b>تسجيل ككابتن</b><small>قُد واكسب معنا</small></span></button>
       <button class="lnk adm" data-a="adminHint">${ic('shield', 16)} دخول الإدارة</button>
-      <details class="demo"><summary>حسابات تجريبية</summary><div class="num">راكب: 0791111111<br>كابتن: 0792222222<br>إدارة: 0790000000<br>كلمة المرور للجميع: 123456</div><small class="mute">افتح تبويبين: واحد راكب وواحد كابتن لتجربة الطلب الحي بينهما.</small></details></div>`;
+      <details class="demo"><summary>حسابات تجريبية</summary><div class="num">راكب: 0791111111<br>كابتن: 0792222222<br>إدارة: 0790000000<br>كلمة المرور للجميع: 123456</div><small class="mute">افتح تبويبين: واحد راكب وواحد كابتن لتجربة الطلب الحي بينهما. البيانات محفوظة في هذا المتصفح فقط.</small><button class="lnk red-t" data-a="wipe" style="margin-top:8px">${ic('trash', 14)} مسح بيانات التجربة من هذا المتصفح</button></details></div>`;
       $('#f').onsubmit = e => { e.preventDefault(); this.login($('#ph').value, $('#pw').value); };
     } else if (s.screen === 'rider') {
       r.innerHTML = `<div class="auth">${back}<h1>حساب راكب جديد</h1><p class="mute">خطوة واحدة وبتكون جاهز</p>${err}
@@ -27,7 +27,7 @@ const Auth = {
       <label for="pw">كلمة المرور *</label><div class="inp">${ic('lock', 18)}<input id="pw" type="password" dir="ltr" required minlength="6"></div>
       <label for="pw2">تأكيد كلمة المرور *</label><div class="inp">${ic('lock', 18)}<input id="pw2" type="password" dir="ltr" required></div>
       <p class="mute sm">كلمة المرور يجب أن تكون 6 أحرف على الأقل</p><button class="btn lime">متابعة</button></form></div>`;
-      $('#f').onsubmit = e => { e.preventDefault(); const reg = { name: $('#nm').value.trim(), phone: normPhone($('#ph').value), pass: $('#pw').value }; s.reg = reg; const er = this.check(reg, $('#pw2').value, 'rider'); if (er) return this.go('rider', { err: er }); this.otp(() => { DB.tx(db => { db.users.push({ id: uid(), role: 'rider', name: reg.name, phone: reg.phone, pass: reg.pass, status: 'active', wallet: 0, points: 0, rating: 5, createdAt: now() }); }); toast('تم إنشاء حسابك بنجاح', 'ok'); this.login(reg.phone, reg.pass); }); };
+      $('#f').onsubmit = e => { e.preventDefault(); const reg = { name: $('#nm').value.trim(), phone: normPhone($('#ph').value), pass: $('#pw').value }; s.reg = reg; const er = this.check(reg, $('#pw2').value, 'rider'); if (er) return this.go('rider', { err: er, errAct: this._act }); this.otp(() => { DB.tx(db => { db.users = db.users.filter(u => !(u.phone === reg.phone && u.role === 'rider' && u.status === 'rejected')); db.users.push({ id: uid(), role: 'rider', name: reg.name, phone: reg.phone, pass: reg.pass, status: 'active', wallet: 0, points: 0, rating: 5, createdAt: now() }); }); toast('تم إنشاء حسابك بنجاح', 'ok'); this.login(reg.phone, reg.pass); }); };
     } else if (s.screen === 'captain') {
       const steps = ['البيانات', 'الصور', 'كلمة المرور'];
       const bar = `<div class="steps">${steps.map((n, i) => `<div class="stp ${i < s.step ? 'done' : i === s.step ? 'cur' : ''}"><i>${i < s.step ? ic('check', 18, 2.6) : i === 2 ? ic('key', 18) : i === 1 ? ic('upload', 18) : ic('user', 18)}</i><small>${n}</small></div>${i < 2 ? '<b class="ln"></b>' : ''}`).join('')}</div>`;
@@ -40,9 +40,9 @@ const Auth = {
       if (s.step === 1) { const D = [['photo', 'صورة شخصية'], ['license', 'رخصة القيادة'], ['carLicense', 'رخصة السيارة'], ['car', 'صورة السيارة']]; body = `<p class="mute">ارفع صور واضحة للوثائق التالية</p><div class="docs">${D.map(([k, n]) => `<label class="doc ${s.docs[k] ? 'ok' : ''}">${s.docs[k] ? `<img src="${s.docs[k]}" alt="">` : ic('upload', 26)}<span>${n}</span><input type="file" accept="image/*" data-doc="${k}" hidden></label>`).join('')}</div><button class="btn lime" data-a="docsNext">التالي</button>`; }
       if (s.step === 2) body = `<div class="center keyic">${ic('key', 30)}</div><h3 class="center">أنشئ كلمة المرور</h3><p class="mute center">هذه هي الخطوة الأخيرة لإكمال حسابك</p>${err}<form id="f" class="form"><label for="pw">كلمة المرور *</label><div class="inp">${ic('lock', 18)}<input id="pw" type="password" dir="ltr" required></div><label for="pw2">تأكيد كلمة المرور *</label><div class="inp">${ic('lock', 18)}<input id="pw2" type="password" dir="ltr" required></div><p class="mute sm">كلمة المرور يجب أن تكون 6 أحرف على الأقل</p><button class="btn lime">إرسال الطلب</button></form>`;
       r.innerHTML = `<div class="auth"><div class="row"><button class="icbtn back" data-a="${s.step ? 'capBack' : 'login'}">${ic('chevL', 22)}</button><h2>أكمل تسجيلك</h2></div>${bar}${s.step < 2 ? err : ''}${body}</div>`;
-      if (s.step === 0) $('#f').onsubmit = e => { e.preventDefault(); Object.assign(s.reg, { name: $('#nm').value.trim(), phone: normPhone($('#ph').value), model: $('#cm').value.trim(), color: $('#cc').value.trim(), plate: $('#cp').value.trim() }); const er = this.check(s.reg, null, 'captain'); if (er) return this.go('captain', { err: er, step: 0 }); this.otp(() => this.go('captain', { step: 1 })); };
+      if (s.step === 0) $('#f').onsubmit = e => { e.preventDefault(); Object.assign(s.reg, { name: $('#nm').value.trim(), phone: normPhone($('#ph').value), model: $('#cm').value.trim(), color: $('#cc').value.trim(), plate: $('#cp').value.trim() }); const er = this.check(s.reg, null, 'captain'); if (er) return this.go('captain', { err: er, errAct: this._act, step: 0 }); this.otp(() => this.go('captain', { step: 1 })); };
       if (s.step === 1) $$('[data-doc]').forEach(i => i.onchange = async () => { if (!i.files[0]) return; try { s.docs[i.dataset.doc] = await readImage(i.files[0]); this.render(); } catch (e) { toast('تعذر قراءة الصورة', 'bad'); } });
-      if (s.step === 2) $('#f').onsubmit = e => { e.preventDefault(); const pw = $('#pw').value; if (pw.length < 6) return this.go('captain', { step: 2, err: 'كلمة المرور يجب أن تكون 6 أحرف على الأقل' }); if (pw !== $('#pw2').value) return this.go('captain', { step: 2, err: 'كلمتا المرور غير متطابقتين' }); const g = s.reg; DB.tx(db => { db.users.push({ id: uid(), role: 'captain', name: g.name, phone: g.phone, pass: pw, status: 'pending', wallet: 0, rating: 5, car: { model: g.model, color: g.color, plate: g.plate }, docs: { ...s.docs }, sessions: [], createdAt: now() }); }); this.go('sent'); };
+      if (s.step === 2) $('#f').onsubmit = e => { e.preventDefault(); const pw = $('#pw').value; if (pw.length < 6) return this.go('captain', { step: 2, err: 'كلمة المرور يجب أن تكون 6 أحرف على الأقل' }); if (pw !== $('#pw2').value) return this.go('captain', { step: 2, err: 'كلمتا المرور غير متطابقتين' }); const g = s.reg; DB.tx(db => { db.users = db.users.filter(u => !(u.phone === g.phone && u.role === 'captain' && u.status === 'rejected')); db.users.push({ id: uid(), role: 'captain', name: g.name, phone: g.phone, pass: pw, status: 'pending', wallet: 0, rating: 5, car: { model: g.model, color: g.color, plate: g.plate }, docs: { ...s.docs }, sessions: [], createdAt: now() }); }); this.go('sent'); };
     } else if (s.screen === 'sent') {
       r.innerHTML = `<div class="auth done"><div class="okc">${ic('check', 40, 2.6)}</div><h1>تم إرسال طلبك</h1><p class="mute">سنقوم بمراجعة طلبك وسيتم تفعيل حسابك عند الموافقة.</p><button class="btn lime" data-a="login">متابعة</button></div>`;
       s.reg = {}; s.docs = {};
@@ -63,14 +63,19 @@ const Auth = {
   check(reg, pw2, role) {
     if (!reg.name || reg.name.length < 3) return 'أدخل الاسم الكامل';
     if (!isPhone(reg.phone)) return 'رقم الهاتف غير صحيح، مثال: 0791234567';
-    if (byPhone(reg.phone, role)) return 'هذا الرقم مسجل مسبقاً';
-    if (DB.data.users.some(u => u.phone === reg.phone && u.status === 'banned')) return 'هذا الرقم محظور';
+    DB.reload(); this._act = '';
+    if (DB.data.users.some(u => u.phone === reg.phone && u.status === 'banned')) return 'هذا الرقم محظور. تواصل مع الدعم.';
+    const ex = byPhone(reg.phone, role), kind = role === 'rider' ? 'راكب' : 'كابتن';
+    if (ex && ex.status === 'pending') return 'لديك طلب تسجيل ككابتن بهذا الرقم قيد المراجعة، وسيتم تفعيل حسابك عند موافقة الإدارة.';
+    if (ex && ex.status !== 'rejected') { this._act = 'loginWith'; return /^(r1|c1|adm1|b\d|rr\d|p\d)$/.test(ex.id) ? `هذا الرقم من الحسابات التجريبية الجاهزة (حساب ${kind}). استخدم رقماً آخر، أو سجّل الدخول به بكلمة المرور 123456.` : `هذا الرقم مسجل مسبقاً ك${kind} على هذا الجهاز. سجّل الدخول بكلمة المرور، أو استخدم «نسيت كلمة المرور».`; }
     if (pw2 !== null) { if ((reg.pass || '').length < 6) return 'كلمة المرور يجب أن تكون 6 أحرف على الأقل'; if (reg.pass !== pw2) return 'كلمتا المرور غير متطابقتين'; }
     return '';
   },
   act(a) {
     const s = this.st;
     if (a === 'login') return this.go('login');
+    if (a === 'loginWith') return this.go('login', { reg: { phone: s.reg.phone } });
+    if (a === 'wipe') return ask('مسح بيانات التجربة؟', 'سيتم حذف كل الحسابات والرحلات المحفوظة في هذا المتصفح وإرجاع البيانات التجريبية الأصلية.', 'مسح', true).then(ok => { if (ok) { DB.reset(); toast('تم مسح البيانات', 'ok'); this.go('login'); } });
     if (a === 'regRider') return this.go('rider', { reg: {} });
     if (a === 'regCaptain') return this.go('captain', { reg: {}, docs: {} });
     if (a === 'forgot') return this.go('forgot');
