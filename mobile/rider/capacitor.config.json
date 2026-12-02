@@ -1,0 +1,11 @@
+{
+  "appId": "com.qcar.rider",
+  "appName": "QCAR",
+  "webDir": "www",
+  "backgroundColor": "#000000",
+  "android": { "backgroundColor": "#000000", "allowMixedContent": false },
+  "ios": { "backgroundColor": "#000000", "contentInset": "never" },
+  "plugins": {
+    "LocalNotifications": { "smallIcon": "ic_stat_q", "iconColor": "#E4FF1A", "sound": "chime.wav" }
+  }
+}

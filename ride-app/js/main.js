@@ -17,7 +17,7 @@ const App = {
   App.tab = LS.get('qcar.tab.' + APP) || uid(); LS.set('qcar.tab.' + APP, App.tab);
   App.uid = LS.get(App.skey);
   document.title = APP_NAME; document.body.dataset.app = APP;
-  if ('serviceWorker' in navigator && location.protocol !== 'file:') navigator.serviceWorker.register('sw.js').catch(() => { });
+  if ('serviceWorker' in navigator && location.protocol !== 'file:' && !(window.Capacitor && Capacitor.isNativePlatform && Capacitor.isNativePlatform())) navigator.serviceWorker.register('sw.js').catch(() => { });
   const key = DB.data.settings.mapsKey || (window.QCAR_CONFIG && window.QCAR_CONFIG.googleMapsKey) || '';
   if (key) { $('#root').innerHTML = '<div class="boot"><div class="spin"></div></div>'; await Maps.load(key); }
   if (!Maps.google) Maps.osm = !!window.L && (DB.data.settings.mapProvider || 'auto') !== 'draw';

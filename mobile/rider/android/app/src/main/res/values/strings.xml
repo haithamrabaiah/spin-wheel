@@ -1,0 +1,10 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <string name="app_name">QCAR</string>
+    <string name="title_activity_main">QCAR</string>
+    <string name="package_name">com.qcar.rider</string>
+    <string name="custom_url_scheme">com.qcar.rider</string>
+    <string name="capacitor_background_geolocation_notification_channel_name">الاتصال بالخلفية</string>
+    <string name="capacitor_background_geolocation_notification_icon">drawable/ic_stat_q</string>
+    <string name="capacitor_background_geolocation_notification_color">#E4FF1A</string>
+</resources>

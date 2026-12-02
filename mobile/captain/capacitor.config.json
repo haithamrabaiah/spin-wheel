@@ -1,0 +1,22 @@
+{
+  "appId": "com.qcar.captain",
+  "appName": "QCAR كابتن",
+  "webDir": "www",
+  "backgroundColor": "#000000",
+  "android": {
+    "backgroundColor": "#000000",
+    "allowMixedContent": false,
+    "useLegacyBridge": true
+  },
+  "ios": {
+    "backgroundColor": "#000000",
+    "contentInset": "never"
+  },
+  "plugins": {
+    "LocalNotifications": {
+      "smallIcon": "ic_stat_q",
+      "iconColor": "#E4FF1A",
+      "sound": "chime.wav"
+    }
+  }
+}

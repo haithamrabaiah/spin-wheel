@@ -1,0 +1,64 @@
+name: QCAR mobile apps
+
+on:
+  push:
+    paths: ['ride-app/**', 'mobile/**', '.github/workflows/mobile.yml']
+  workflow_dispatch:
+
+jobs:
+  android:
+    name: Android APK (${{ matrix.app }})
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        app: [rider, captain]
+    defaults:
+      run:
+        working-directory: mobile
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: mobile/package-lock.json
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
+      - run: npm ci
+      - name: Copy web app and sync native project
+        run: node build-web.js ${{ matrix.app }} && cd ${{ matrix.app }} && npx cap sync android
+      - name: Build APK
+        working-directory: mobile/${{ matrix.app }}/android
+        run: ./gradlew assembleDebug --no-daemon --stacktrace
+      - run: cp ${{ matrix.app }}/android/app/build/outputs/apk/debug/app-debug.apk QCAR-${{ matrix.app }}.apk
+      - uses: actions/upload-artifact@v4
+        with:
+          name: QCAR-${{ matrix.app }}-android
+          path: mobile/QCAR-${{ matrix.app }}.apk
+
+  ios:
+    name: iOS build check (${{ matrix.app }})
+    runs-on: macos-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        app: [rider, captain]
+    defaults:
+      run:
+        working-directory: mobile
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: mobile/package-lock.json
+      - run: npm ci
+      - name: Copy web app and sync native project
+        run: node build-web.js ${{ matrix.app }} && cd ${{ matrix.app }} && npx cap sync ios
+      - name: Build for iOS Simulator (no signing)
+        working-directory: mobile/${{ matrix.app }}/ios/App
+        run: xcodebuild -project App.xcodeproj -scheme App -configuration Debug -sdk iphonesimulator -destination 'generic/platform=iOS Simulator' CODE_SIGNING_ALLOWED=NO build | tail -40
