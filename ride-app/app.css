@@ -396,4 +396,7 @@ tbody tr:hover{background:var(--s2)}
 body[data-app=captain] .nb-ic{background:#000;color:var(--lime);border:1px solid var(--lime)}
 .nb-t{display:block;font-size:16px;color:#fff}
 .nb p{margin:2px 0 0;color:#d6d6d6;font-size:15px;line-height:1.45;overflow:hidden;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical}
-.nb.alert{border-color:var(--lime);box-shadow:0 0 0 1px var(--lime),0 12px 32px #000a}
+.nb.alert,.nb.admin{border-color:var(--lime);box-shadow:0 0 0 1px var(--lime),0 12px 32px #000a}
+.nb.ring{border-color:var(--lime);background:#2a2f06;box-shadow:0 0 0 2px var(--lime),0 12px 32px #000a;animation:nbin .32s cubic-bezier(.2,.9,.3,1.2),ringpulse .75s ease-in-out .32s infinite alternate}
+@keyframes ringpulse{to{box-shadow:0 0 0 6px rgba(228,255,26,.35),0 12px 32px #000a}}
+.nb.ring .nb-t{font-size:18px}

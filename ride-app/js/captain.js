@@ -18,7 +18,7 @@ const Captain = {
     }, () => toast('فعّل خدمة الموقع لتظهر للركاب', 'bad'), { enableHighAccuracy: true, maximumAge: 3000 });
     this.render(true);
   },
-  unmount() { this.map && this.map.destroy(); this.root.onclick = null; if (this.watch != null) navigator.geolocation.clearWatch(this.watch); this.watch = null; },
+  unmount() { Notify.stopRing(); this.map && this.map.destroy(); this.root.onclick = null; if (this.watch != null) navigator.geolocation.clearWatch(this.watch); this.watch = null; },
   trip() { const me = App.me(); return DB.data.trips.find(t => t.captainId === me.id && (ACTIVE.includes(t.status) || (t.status === 'completed' && !t.capSeen) || (t.status === 'cancelled' && t.cancelledBy !== 'captain' && !t.capSeen && t.acceptedAt))); },
   offer() { const me = App.me(); return DB.data.trips.find(t => t.status === 'searching' && t.offer && t.offer.cid === me.id && now() < t.offer.exp); },
   refresh() { this.render(); }, tick() { this.render(); },
@@ -29,6 +29,7 @@ const Captain = {
   },
   render(force) {
     const me = App.me(); if (!me) return; const st = this.st, t = this.trip(), o = this.offer();
+    if (!o) Notify.stopRing();
     const unread = DB.data.notifs.filter(n => (n.target === 'all' || n.target === 'captains' || n.target === me.id) && n.at > (me.notifSeen || 0)).length;
     const nb = $('#nb'); if (nb) { nb.hidden = !unread; nb.textContent = unread; }
     const onl = $('#onl'); onl.className = 'onl ' + (me.online ? 'on' : ''); onl.innerHTML = `<i></i>${me.online ? 'متصل' : 'غير متصل'}`;

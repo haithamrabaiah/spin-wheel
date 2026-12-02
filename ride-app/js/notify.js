@@ -5,7 +5,7 @@ const Notify = {
   events(me) {
     const d = DB.data, out = [], since = now() - DAY;
     const tgt = me.role === 'rider' ? 'riders' : me.role === 'captain' ? 'captains' : 'admins';
-    for (const n of d.notifs) if (n.target === 'all' || n.target === tgt || n.target === me.id) out.push({ key: 'n:' + n.id, title: n.title, body: n.body, kind: 'info' });
+    for (const n of d.notifs) if ((n.target === 'all' && me.role !== 'admin') || n.target === tgt || n.target === me.id) out.push({ key: 'n:' + n.id, title: n.title, body: n.body, kind: 'admin' });
     if (me.role === 'rider') {
       for (const t of d.trips) {
         if (t.riderId !== me.id || t.createdAt < since) continue;
@@ -26,7 +26,7 @@ const Notify = {
         if (t.createdAt < since) continue;
         const r = U(t.riderId);
         if (t.status === 'searching' && t.offer && t.offer.cid === me.id && now() < t.offer.exp)
-          out.push({ key: t.id + ':offer:' + Math.round(t.offer.at), title: 'طلب رحلة جديد 🔔', body: `${r?.name || 'راكب'} • من ${t.from.name}${t.to ? ' إلى ' + t.to.name : ' (بدون وجهة)'}${t.to ? ' • ' + JOD(t.est.total) : ''}`, kind: 'alert' });
+          out.push({ key: t.id + ':offer:' + Math.round(t.offer.at), title: 'طلب رحلة جديد 🔔', body: `${r?.name || 'راكب'} • من ${t.from.name}${t.to ? ' إلى ' + t.to.name : ' (بدون وجهة)'}${t.to ? ' • ' + JOD(t.est.total) : ''}`, kind: 'ring' });
         if (t.captainId !== me.id) continue;
         if (t.status === 'cancelled' && t.cancelledBy !== 'captain') out.push({ key: t.id + ':cancelled', title: 'تم إلغاء الرحلة', body: t.cancelledBy === 'rider' ? `ألغى ${r?.name || 'الراكب'} الرحلة${t.fare?.cancelFee ? ' • أضيف تعويض لمحفظتك' : ''}` : 'ألغيت الرحلة من الإدارة', kind: 'info' });
         (t.chat || []).forEach((m, i) => { if (m.from === 'rider') out.push({ key: t.id + ':chat:' + i, title: `رسالة من ${r?.name || 'الراكب'}`, body: m.text, kind: 'msg', trip: t.id, chat: 'captain' }); });
@@ -54,8 +54,8 @@ const Notify = {
     el.onclick = () => { this.open(e); this.hide(el); };
     let y0 = null; el.addEventListener('pointerdown', ev => { y0 = ev.clientY; }); el.addEventListener('pointerup', ev => { if (y0 != null && y0 - ev.clientY > 25) { ev.stopPropagation(); this.hide(el); } y0 = null; });
     bar.prepend(el); while (bar.children.length > 3) bar.lastChild.remove();
-    setTimeout(() => this.hide(el), e.kind === 'alert' ? 9000 : 6000);
-    this.sound(e.kind); try { navigator.vibrate && navigator.vibrate(e.kind === 'alert' ? [180, 80, 180] : 120); } catch (err) { }
+    setTimeout(() => this.hide(el), e.kind === 'ring' ? 15000 : e.kind === 'alert' || e.kind === 'admin' ? 9000 : 6000);
+    if (e.kind === 'ring') this.startRing(); else { this.sound(e.kind); try { navigator.vibrate && navigator.vibrate(e.kind === 'alert' || e.kind === 'admin' ? [200, 80, 200] : 120); } catch (err) { } }
     if (document.hidden) this.system(e);
   },
   hide(el) { if (!el.isConnected) return; el.classList.add('out'); setTimeout(() => el.remove(), 260); },
@@ -64,13 +64,39 @@ const Notify = {
     if (e.chat) { const t = DB.data.trips.find(x => x.id === e.trip); if (t) return chat(t, e.chat); }
     if (App.mod && App.mod.st && App.mod.st.tab !== 'home' && (e.trip || e.kind === 'alert')) { const b = $('[data-tab="home"]'); b && b.click(); }
   },
-  /* صوت تنبيه قصير بدون ملفات */
-  unlock() { try { if (!this.ac) this.ac = new (window.AudioContext || window.webkitAudioContext)(); if (this.ac.state === 'suspended') this.ac.resume(); } catch (e) { } },
+  /* الأصوات (بدون ملفات): عالية وواضحة، مع ضاغط صوت حتى ما تتشوه */
+  unlock() {
+    try {
+      if (!this.ac) { this.ac = new (window.AudioContext || window.webkitAudioContext)(); const c = this.ac.createDynamicsCompressor(); c.threshold.value = -10; c.ratio.value = 4; this.out = this.ac.createGain(); this.out.gain.value = 1.4; this.out.connect(c).connect(this.ac.destination); }
+      if (this.ac.state === 'suspended') this.ac.resume();
+    } catch (e) { }
+  },
+  beep(f, at, len, type, vol) {
+    const ac = this.ac, o = ac.createOscillator(), g = ac.createGain(), t = ac.currentTime + at;
+    o.type = type; o.frequency.value = f;
+    g.gain.setValueAtTime(.0001, t); g.gain.exponentialRampToValueAtTime(vol, t + .012); g.gain.setValueAtTime(vol, t + len * .7); g.gain.exponentialRampToValueAtTime(.0001, t + len);
+    o.connect(g).connect(this.out); o.start(t); o.stop(t + len + .02);
+  },
+  // نغمة كل نوع إشعار
+  TONES: {
+    alert: { notes: [880, 1175, 880, 1175, 1568], gap: .15, len: .14, type: 'triangle', vol: .9 },   // الكابتن وصل
+    msg: { notes: [1046, 1318, 1568], gap: .12, len: .12, type: 'triangle', vol: .8 },               // رسالة
+    admin: { notes: [784, 988, 1175, 1568], gap: .16, len: .2, type: 'triangle', vol: .85 },        // إشعار من الإدارة
+    info: { notes: [988, 1318], gap: .15, len: .16, type: 'triangle', vol: .8 },                     // تحديث رحلة
+  },
   sound(kind) {
     const ac = this.ac; if (!ac || ac.state !== 'running') return;
-    const notes = kind === 'alert' ? [880, 1175, 880, 1175] : kind === 'msg' ? [1046, 1318] : [988];
-    notes.forEach((f, i) => { const o = ac.createOscillator(), g = ac.createGain(), t = ac.currentTime + i * .16; o.type = 'sine'; o.frequency.value = f; g.gain.setValueAtTime(.0001, t); g.gain.exponentialRampToValueAtTime(.25, t + .02); g.gain.exponentialRampToValueAtTime(.0001, t + .15); o.connect(g).connect(ac.destination); o.start(t); o.stop(t + .16); });
+    const T = this.TONES[kind]; if (!T) return;
+    T.notes.forEach((f, i) => { this.beep(f, i * T.gap, T.len, T.type, T.vol); this.beep(f * 2, i * T.gap, T.len * .8, 'sine', T.vol * .25); });
   },
+  /* رنّة طلب الرحلة عند الكابتن: عالية ومزعجة شوي، وبتضل ترن لحد ما يقبل أو يرفض */
+  ringOn: false,
+  ringBurst() {
+    if (this.ac && this.ac.state === 'running') for (let k = 0; k < 8; k++) this.beep(k % 2 ? 1046 : 1568, k * .11, .1, 'square', .55);
+    try { navigator.vibrate && navigator.vibrate([400, 120, 400, 120, 400]); } catch (e) { }
+  },
+  startRing() { if (this.ringOn) return; this.ringOn = true; this.ringBurst(); this.ringIv = setInterval(() => this.ringBurst(), 1500); },
+  stopRing() { document.querySelectorAll('#nbar .nb.ring').forEach(el => this.hide(el)); if (!this.ringOn) return; this.ringOn = false; clearInterval(this.ringIv); try { navigator.vibrate && navigator.vibrate(0); } catch (e) { } },
   /* إشعار نظام الجهاز (عندما يكون التطبيق بالخلفية) */
   get supported() { return 'Notification' in window; },
   async enable() {
@@ -82,7 +108,7 @@ const Notify = {
   },
   async system(e) {
     if (!this.supported || Notification.permission !== 'granted') return;
-    const opt = { body: e.body, icon: `icons/${APP}-192.png`, badge: `icons/${APP}-192.png`, tag: e.key || String(now()), lang: 'ar', dir: 'rtl' };
+    const opt = { body: e.body, icon: `icons/${APP}-192.png`, badge: `icons/${APP}-192.png`, tag: e.key || String(now()), lang: 'ar', dir: 'rtl', renotify: true, requireInteraction: e.kind === 'ring', vibrate: e.kind === 'ring' ? [400, 120, 400, 120, 400] : [200, 80, 200] };
     try { const reg = navigator.serviceWorker && await navigator.serviceWorker.getRegistration(); if (reg) return reg.showNotification(e.title, opt); new Notification(e.title, opt); } catch (err) { }
   },
 };
