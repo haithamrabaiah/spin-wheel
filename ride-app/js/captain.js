@@ -67,7 +67,6 @@ const Captain = {
     return `<div class="ph"><div class="row between"><div class="row gap"><div class="av lg">${esc((r?.name || '?')[0])}</div><div><b class="nm">${esc(r?.name || '')}</b><div class="mute num" id="lvk"></div></div></div><div class="row gap"><button class="icbtn round lime-t" data-a="call" aria-label="اتصال">${ic('phone', 22)}</button><button class="icbtn round" data-a="chat" aria-label="محادثة">${ic('msg', 22)}</button></div></div>
     <div class="status">${title}</div>
     <div class="card row between"><span class="row gap">${ic('pin', 20)} <span class="ell">${t.status === 'ongoing' ? (t.to ? esc(t.to.name) : 'يحدد الراكب مكان النزول') : esc(t.from.name)}</span></span><b class="num lime-t" id="lv"></b></div>
-    ${t.status === 'arrived' ? `<p class="mute sm center">اطلب من الراكب رمز الرحلة للتأكد: <b class="num">${t.pin}</b></p>` : ''}
     ${target ? `<a class="btn ghost" href="${gmapsLink(target)}" target="_blank" rel="noopener">${ic('nav', 18)} افتح في خرائط Google</a>` : ''}
     <div id="swipe" data-label="${lbl}"></div>
     ${t.status !== 'ongoing' ? `<button class="lnk red-t center-b" data-a="cancel">إلغاء الرحلة (رسوم ${JOD(S().captainCancelFee)})</button>` : ''}</div>`;

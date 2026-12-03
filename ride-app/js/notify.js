@@ -12,7 +12,7 @@ const Notify = {
         const c = U(t.captainId), car = c ? `${c.car?.model || ''} • ${c.car?.plate || ''}` : '';
         const M = {
           accepted: ['تم قبول طلبك ✅', `الكابتن ${c?.name || ''} في الطريق إليك • ${car}`],
-          arrived: ['الكابتن وصل 🚖', `${c?.name || 'الكابتن'} بانتظارك عند نقطة الانطلاق • رمز الرحلة ${t.pin}`],
+          arrived: ['الكابتن وصل 🚖', `${c?.name || 'الكابتن'} بانتظارك عند نقطة الانطلاق • ${c?.car?.model || ''} ${c?.car?.plate || ''}`],
           ongoing: ['بدأت الرحلة', t.to ? `في الطريق إلى ${t.to.name}` : 'رحلة بدون وجهة، العداد يعمل'],
           completed: ['وصلت بالسلامة 🎉', `المبلغ الإجمالي ${JOD(cashOf(t.fare))} نقداً • قيّم رحلتك مع ${c?.name || 'الكابتن'}`],
           cancelled: t.cancelledBy !== 'rider' ? ['تم إلغاء الرحلة', t.cancelNote || (t.cancelledBy === 'captain' ? 'ألغى الكابتن الرحلة، يمكنك الطلب مجدداً' : 'ألغيت الرحلة')] : null,
