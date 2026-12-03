@@ -97,7 +97,8 @@ const Geo = {
     r.km = r3(r.km); this.cache[k] = r; return r;
   },
   async search(q) {
-    q = q.trim(); const local = PLACES.filter(p => !q || p.name.includes(q)).map(p => ({ ...p }));
+    q = q.trim(); if (!q) return []; // بدون قائمة أماكن جاهزة: النتائج بتطلع بس بعد الكتابة
+    const local = PLACES.filter(p => p.name.includes(q)).map(p => ({ ...p }));
     if (q.length < 2) return local;
     if (!Maps.google) {
       if (Maps.mode !== 'osm') return local;

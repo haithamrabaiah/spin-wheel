@@ -106,11 +106,11 @@ const Rider = {
   },
   bind(t) {
     const q = $('#q');
-    if (q) { q.focus(); q.setSelectionRange(q.value.length, q.value.length); let tm; q.oninput = () => { this.st.q = q.value; clearTimeout(tm); tm = setTimeout(() => this.doSearch(), 250); }; if (!this.st.results.length) this.doSearch(); }
+    if (q) { q.focus(); q.setSelectionRange(q.value.length, q.value.length); let tm; q.oninput = () => { this.st.q = q.value; clearTimeout(tm); tm = setTimeout(() => this.doSearch(), 250); }; if (!this.st.results.length && this.st.q.trim()) this.doSearch(); }
     const pr = $('#promo'); if (pr) pr.onchange = () => { this.st.promo = pr.value.trim().toUpperCase(); const p = promoFor(this.st.promo, App.me()); if (p?.err) toast(p.err, 'bad'); else if (p) toast('تم تطبيق كود الخصم ' + p.code, 'ok'); this.render(true); };
     $$('[data-star]', this.root).forEach(b => b.onclick = () => { this.st.rate = +b.dataset.star; this.render(true); });
   },
-  async doSearch() { const r = await Geo.search(this.st.q); this.st.results = r; if (this.st.stage === 'search') { const pos = $('#q')?.selectionStart; this.render(true); const q = $('#q'); if (q && pos != null) q.setSelectionRange(pos, pos); } },
+  async doSearch() { const qq = this.st.q; const r = await Geo.search(qq); if (qq !== this.st.q) return; this.st.results = r; if (this.st.stage === 'search') { const pos = $('#q')?.selectionStart; this.render(true); const q = $('#q'); if (q && pos != null) q.setSelectionRange(pos, pos); } },
   async choose(p) {
     const st = this.st; try { p = await Geo.resolve(p); } catch (e) { return toast('تعذر تحديد المكان', 'bad'); }
     if (st.pickFor === 'from') { st.from = p; st.pickFor = 'to'; st.q = ''; st.stage = st.to ? 'confirm' : 'search'; }
