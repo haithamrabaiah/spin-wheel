@@ -14,7 +14,7 @@ const Notify = {
           accepted: ['تم قبول طلبك ✅', `الكابتن ${c?.name || ''} في الطريق إليك • ${car}`],
           arrived: ['الكابتن وصل 🚖', `${c?.name || 'الكابتن'} بانتظارك عند نقطة الانطلاق • رمز الرحلة ${t.pin}`],
           ongoing: ['بدأت الرحلة', t.to ? `في الطريق إلى ${t.to.name}` : 'رحلة بدون وجهة، العداد يعمل'],
-          completed: ['وصلت بالسلامة 🎉', `المبلغ ${JOD(t.fare?.total || 0)}${t.cashDue > 0 ? ' نقداً' : ''} • قيّم رحلتك مع ${c?.name || 'الكابتن'}`],
+          completed: ['وصلت بالسلامة 🎉', `المبلغ الإجمالي ${JOD(cashOf(t.fare))} نقداً • قيّم رحلتك مع ${c?.name || 'الكابتن'}`],
           cancelled: t.cancelledBy !== 'rider' ? ['تم إلغاء الرحلة', t.cancelNote || (t.cancelledBy === 'captain' ? 'ألغى الكابتن الرحلة، يمكنك الطلب مجدداً' : 'ألغيت الرحلة')] : null,
         }[t.status];
         if (M) out.push({ key: t.id + ':' + t.status, title: M[0], body: M[1], kind: t.status === 'arrived' ? 'alert' : 'info', trip: t.id });

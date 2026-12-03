@@ -7,7 +7,8 @@ const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': 
 const uid = () => Math.random().toString(36).slice(2, 10);
 const now = () => Date.now();
 const r3 = v => Math.round((+v || 0) * 1000) / 1000;
-const n3 = v => r3(v).toFixed(3);
+const r2 = v => Math.round(((+v || 0) + Number.EPSILON) * 100) / 100; // المبالغ لأقرب قرش
+const n3 = v => r2(v).toFixed(2); // عرض المبالغ بمنزلتين
 const JOD = v => `${n3(v)} د.أ`;
 const arDate = d => new Date(d).toLocaleDateString('ar-JO', { day: 'numeric', month: 'long', year: 'numeric' }) + ' • ' + new Date(d).toLocaleTimeString('ar-JO', { hour: '2-digit', minute: '2-digit' });
 const arShort = d => new Date(d).toLocaleDateString('ar-JO', { day: 'numeric', month: 'short' });
@@ -82,7 +83,14 @@ const SS = {
 };
 const DB = {
   key: 'mishwar.db.v3', data: null,
-  load() { try { this.data = JSON.parse(LS.get(this.key)); } catch (e) { this.data = null; } if (!this.data || !this.data.users) { this.data = seed(); this.save(); } return this.data; },
+  load() { try { this.data = JSON.parse(LS.get(this.key)); } catch (e) { this.data = null; } if (!this.data || !this.data.users) { this.data = seed(); this.save(); } else if (this.migrate(this.data)) this.save(); return this.data; },
+  /* تحديث البيانات المحفوظة من نسخة سابقة للتسعيرة والمحفظة الجديدة (بدون لمس الأرصدة أو الرحلات السابقة) */
+  migrate(d) {
+    const s = d.settings; if (s.includedKm != null) return false;
+    Object.assign(s, { includedKm: 3, includedFare: 1, extraPerKm: 1 / 3, walletPerTrip: 0.25, signupWallet: 10, riderCancelFee: 0, welcomeDiscount: 0, demoCaptains: false, routeUrl: s.routeUrl || 'https://router.project-osrm.org' });
+    (d.zones || []).forEach(z => { z.active = false; });
+    return true;
+  },
   reload() { try { const d = JSON.parse(LS.get(this.key)); if (d && d.users) this.data = d; } catch (e) { } },
   save() { this.data.rev = (this.data.rev || 0) + 1; LS.set(this.key, JSON.stringify(this.data)); },
   tx(fn) { this.reload(); const r = fn(this.data); this.save(); return r; },
@@ -91,7 +99,10 @@ const DB = {
 const U = id => DB.data.users.find(u => u.id === id);
 const byPhone = (p, role) => DB.data.users.find(u => u.phone === normPhone(p) && (!role || u.role === role));
 const S = () => DB.data.settings;
-const isOnline = u => u && u.role === 'captain' && u.status === 'active' && u.online && (u.bot || now() - (u.lastSeen || 0) < 20000);
+const AUTO_N = () => Object.assign({ capRemind: true, capEvery: 15, riderMkt: true, mktTitle: 'QCAR 🚕', mktBody: 'كيو كار أوفر لجيبتك! اطلب مشوارك ووفر مع كل رحلة.', mktTimes: '18:00', mktTarget: 'all' }, S().autoN || {});
+const isOnline = u => u && u.role === 'captain' && u.status === 'active' && u.online && (u.bot ? !!(DB.data.settings.demoCaptains) : now() - (u.lastSeen || 0) < 20000);
+// موقع الكابتن "مباشر" فقط إذا وصل من GPS خلال آخر دقيقة
+const locFresh = (at, ms = 60000) => !!at && now() - at < ms;
 const busy = cid => DB.data.trips.some(t => t.captainId === cid && ACTIVE.includes(t.status));
 const addTx = (db, userId, amount, note, by = 'system') => db.tx.unshift({ id: uid(), userId, amount: r3(amount), note, by, at: now() });
 const notify = (db, target, title, body) => db.notifs.unshift({ id: uid(), target, title, body, at: now() });
@@ -99,6 +110,14 @@ const notify = (db, target, title, body) => db.notifs.unshift({ id: uid(), targe
 /* ---------- الجغرافيا ---------- */
 const C0 = { lat: 32.5556, lng: 35.8500 }; // إربد
 const PLACES = [
+  { name: 'الحي الغربي، إربد', lat: 32.5530, lng: 35.8360 },
+  { name: 'الحصن', lat: 32.4886, lng: 35.8814 },
+  { name: 'إيدون', lat: 32.5106, lng: 35.8573 },
+  { name: 'الصريح', lat: 32.5128, lng: 35.8980 },
+  { name: 'بيت راس', lat: 32.5912, lng: 35.8622 },
+  { name: 'كفر يوبا', lat: 32.5517, lng: 35.8120 },
+  { name: 'حكما', lat: 32.5780, lng: 35.8930 },
+  { name: 'النعيمة', lat: 32.4720, lng: 35.9500 },
   { name: 'وسط البلد، إربد', lat: 32.5560, lng: 35.8497 },
   { name: 'جامعة اليرموك', lat: 32.5362, lng: 35.8553 },
   { name: 'دوار القبة', lat: 32.5491, lng: 35.8526 },
@@ -135,30 +154,49 @@ function promoFor(code, rider) {
   if (rider && (p.usedBy || []).includes(rider.id)) return { err: 'استخدمت هذا الكود من قبل' };
   return p;
 }
-/* تعرفة نهارية وليلية (مثل تعرفة تطبيقات النقل الذكية بالأردن) */
-const isNight = (t = now(), s = S()) => { const h = new Date(t).getHours(), a = s.nightFrom ?? 22, b = s.nightTo ?? 6; return a > b ? (h >= a || h < b) : (h >= a && h < b); };
-function tariff(t = now()) { const s = S(), n = isNight(t, s); return { night: n, base: n ? (s.nightBase ?? s.baseFare) : s.baseFare, perKm: n ? (s.nightPerKm ?? s.perKm) : s.perKm, minFare: n ? (s.nightMinFare ?? s.minFare) : s.minFare }; }
-function calcFare({ km = 0, mins = 0, from, promo, rider, at }) {
-  const s = S(), tf = tariff(at);
-  const base = tf.base, dist = km * tf.perKm, time = mins * s.perMin;
-  const sub = base + dist + time;
-  const z = zoneAt(from), surge = z ? sub * (z.mult - 1) : 0;
-  const minAdj = Math.max(0, tf.minFare - sub - surge);
-  const gross = sub + surge + minAdj;
+/* ===== التسعيرة الموحدة (مصدر واحد لكل التطبيق) =====
+   أول 3 كم = 1.00 د.أ، وبعدها كل كم إضافي = ثلث دينار، والكسور تُحسب نسبياً.
+   كل القيم من إعدادات الإدارة: includedKm, includedFare, extraPerKm */
+const parseNum = v => { const m = String(v).trim().match(/^(\d+(?:\.\d+)?)\s*\/\s*(\d+(?:\.\d+)?)$/); return m ? +m[1] / +m[2] : parseFloat(v); };
+function tripFare(km, s = S()) {
+  const inc = s.includedKm ?? 3, incFare = s.includedFare ?? 1, per = s.extraPerKm ?? 1 / 3;
+  const d = Math.max(0, +km || 0); // المسافة الفعلية بدون تقريب
+  return r2(d <= inc ? incFare : incFare + (d - inc) * per);
+}
+function calcFare({ km = 0, from, promo, rider }) {
+  const s = S(), fare = tripFare(km, s);
+  const z = zoneAt(from), surge = z ? r2(fare * (z.mult - 1)) : 0;
+  const gross = r2(fare + surge);
   let discount = 0, code = null;
   if (promo && !promo.err) { discount = promo.type === 'percent' ? gross * promo.value / 100 : promo.value; code = promo.code; }
   else if (rider && s.welcomeDiscount > 0 && !DB.data.trips.some(t => t.riderId === rider.id && t.status === 'completed')) { discount = s.welcomeDiscount; code = 'خصم ترحيبي'; }
-  discount = Math.min(discount, gross);
-  return { night: tf.night, base: r3(base), dist: r3(dist), time: r3(time), surge: r3(surge), zone: z ? z.name : null, minAdj: r3(minAdj), discount: r3(discount), promo: code, cancelFee: 0, total: r3(gross - discount) };
+  discount = r2(Math.min(discount, gross));
+  const total = r2(gross - discount);
+  // جزء المحفظة: 0.25 من محفظة الراكب (إذا مفعّلة وفيها رصيد) بينخصم من المطلوب نقداً ويروح للكابتن
+  const per = s.walletPerTrip ?? 0.25;
+  const wallet = rider && rider.walletOn !== false && (rider.wallet || 0) >= per ? r2(Math.min(per, total)) : 0;
+  return { v: 2, km: r3(km), fare, surge, zone: z ? z.name : null, discount, promo: code, wallet, cash: r2(total - wallet), cancelFee: 0, total };
 }
-function fareRows(f, cancelled) {
-  const rows = [[`الأجرة الأساسية${f.night ? ' (تعرفة ليلية)' : ''}`, JOD(f.base)], ['أجرة المسافة', JOD(f.dist)]];
-  if (f.time > 0) rows.push(['أجرة الوقت', JOD(f.time)]);
-  if (f.surge > 0) rows.push([`رسوم الازدحام (${esc(f.zone || '')})`, '+' + JOD(f.surge)]);
-  if (f.minAdj > 0) rows.push(['تعديل الحد الأدنى', '+' + JOD(f.minAdj)]);
+const cashOf = f => f ? (f.cash ?? f.total ?? 0) : 0; // اللي بيدفعه الراكب نقداً
+/* عرض تفاصيل الأجرة: role = rider | captain | admin (العمولة للإدارة فقط) */
+function fareRows(f, cancelled, role = 'admin', trip = null) {
+  if (!f) return '';
+  const rows = [];
+  if (f.v === 2) {
+    rows.push([`أجرة الرحلة${f.km ? ` (${(+f.km).toFixed(2)} كم)` : ''}`, JOD(f.fare)]);
+    if (f.surge > 0) rows.push([`رسوم الازدحام (${esc(f.zone || '')})`, '+' + JOD(f.surge)]);
+    if (f.discount > 0) rows.push([`الخصم${f.promo ? ` (${esc(f.promo)})` : ''}`, '-' + JOD(f.discount), 'lime']);
+    if (f.wallet > 0) rows.push([role === 'captain' ? 'من محفظة الراكب (لمحفظتك)' : 'من محفظة QCAR', '-' + JOD(f.wallet), 'lime']);
+  } else { // رحلات قديمة بالنظام السابق
+    rows.push(['الأجرة الأساسية', JOD(f.base || 0)], ['أجرة المسافة', JOD(f.dist || 0)]);
+    if (f.minAdj > 0) rows.push(['تعديل الحد الأدنى', '+' + JOD(f.minAdj)]);
+    if (f.discount > 0) rows.push(['الخصم', '-' + JOD(f.discount), 'lime']);
+  }
   if (cancelled || f.cancelFee > 0) rows.push(['رسوم الإلغاء', JOD(f.cancelFee || 0)]);
-  if (f.discount > 0) rows.push([`الخصم${f.promo ? ` (${esc(f.promo)})` : ''}`, '-' + JOD(f.discount), 'lime']);
-  return `<div class="card fare"><div class="mute sm">تفاصيل الأجرة</div>${rows.map(r => `<div class="fr ${r[2] || ''}"><span>${r[0]}</span><b class="num">${r[1]}</b></div>`).join('')}<div class="fr tot"><span>الإجمالي</span><b class="num">${JOD(f.total)}</b></div></div>`;
+  let tot = cancelled ? [`الإجمالي`, JOD(f.total)] : f.v === 2 ? [role === 'captain' ? 'اجمع من الراكب نقداً' : 'المطلوب نقداً', JOD(f.cash)] : ['الإجمالي', JOD(f.total)];
+  let extra = '';
+  if (role === 'admin' && trip && trip.commission != null) extra = `<div class="fr"><span>عمولة QCAR (${Math.round((trip.commissionRate ?? 0.07) * 100)}%)</span><b class="num">${JOD(trip.commission)}</b></div><div class="fr"><span>مستحقات الكابتن</span><b class="num">${JOD(trip.captainNet)}</b></div>`;
+  return `<div class="card fare"><div class="mute sm">تفاصيل الأجرة</div>${rows.map(r => `<div class="fr ${r[2] || ''}"><span>${r[0]}</span><b class="num">${r[1]}</b></div>`).join('')}<div class="fr tot"><span>${tot[0]}</span><b class="num">${tot[1]}</b></div>${extra}</div>`;
 }
 const STATUS = { searching: ['بحث عن كابتن', 'warn'], accepted: ['في الطريق للراكب', 'live'], arrived: ['الكابتن وصل', 'live'], ongoing: ['جارية', 'live'], completed: ['مكتملة', 'ok'], cancelled: ['ملغاة', 'bad'] };
 const pill = st => `<span class="pill ${STATUS[st]?.[1] || ''}">${STATUS[st]?.[0] || st}</span>`;
@@ -170,7 +208,7 @@ function tripDetails(t, opts = {}) {
   <div class="card route"><div class="rp"><i class="dot lime"></i><div><small class="mute">الانطلاق</small><b>${esc(t.from.name)}</b></div></div><div class="rp"><i class="ico">${ic('pin', 18)}</i><div><small class="mute">الوجهة</small><b>${t.to ? esc(t.to.name) : 'بدون وجهة'}</b></div></div></div>
   <div class="tri"><div class="card st">${ic('route', 20)}<small>المسافة</small><b class="num">${r3(t.km || 0).toFixed(2).replace(/\.?0+$/, '') || 0} كم</b></div><div class="card st">${ic('clock', 20)}<small>مدة الرحلة</small><b class="num">${durMin} دقيقة</b></div><div class="card st">${ic('card', 20)}<small>الدفع</small><b>${t.pay === 'wallet' ? 'المحفظة' : 'نقداً'}</b></div></div>
   ${opts.admin ? `<div class="card kv2"><div><small class="mute">الراكب</small><b>${esc(r?.name || '-')}</b><span class="num mute sm">${esc(r?.phone || '')}</span></div><div><small class="mute">الكابتن</small><b>${esc(c?.name || '-')}</b><span class="num mute sm">${esc(c?.phone || '')}</span></div></div>` : ''}
-  ${fareRows(t.fare || t.est, t.status === 'cancelled')}
+  ${opts.role === 'rider' ? `<div class="card fare"><div class="fr tot"><span>المبلغ الإجمالي</span><b class="num">${JOD(t.status === 'cancelled' ? 0 : cashOf(t.fare || t.est))}</b></div></div>` : fareRows(t.fare || t.est, t.status === 'cancelled', opts.admin ? 'admin' : 'captain', t)}
   ${t.status === 'cancelled' ? `<div class="card danger"><b>أُلغيت بواسطة: ${by}</b>${t.cancelNote ? `<div class="sm">${esc(t.cancelNote)}</div>` : ''}${t.fare?.cancelFee ? `<div class="sm">رسوم الإلغاء: ${JOD(t.fare.cancelFee)}</div>` : ''}</div>` : ''}
   ${t.riderRating ? `<div class="card row between"><span>تقييم الراكب للرحلة</span><b class="lime-t">${'★'.repeat(t.riderRating)}</b></div>` : ''}`;
 }
@@ -186,9 +224,9 @@ function sheet(html, { title = '', onClose, cls = '' } = {}) {
   return { el: $('.sh-b', m), close };
 }
 const closeSheet = () => { const m = $('#sheetM'); m.hidden = true; m.innerHTML = ''; };
-function ask(title, body, ok = 'تأكيد', danger = false) {
+function ask(title, body, ok = 'تأكيد', danger = false, no = 'تراجع') {
   return new Promise(res => {
-    const s = sheet(`<p class="mute">${body}</p><button class="btn ${danger ? 'red' : 'lime'}" id="askOk">${ok}</button><button class="btn ghost" id="askNo">تراجع</button>`, { title, onClose: () => res(false) });
+    const s = sheet(`<p class="mute">${body}</p><button class="btn ${danger ? 'red' : 'lime'}" id="askOk">${ok}</button><button class="btn ghost" id="askNo">${no}</button>`, { title, onClose: () => res(false) });
     $('#askOk').onclick = () => { $('#sheetM').hidden = true; $('#sheetM').innerHTML = ''; res(true); };
     $('#askNo').onclick = () => s.close();
   });
@@ -222,10 +260,10 @@ function readImage(file, max = 360) {
 /* ---------- البيانات التجريبية ---------- */
 function seed() {
   const t = now();
-  const settings = { baseFare: 0.468, perKm: 0.336, nightBase: 0.48, nightPerKm: 0.396, nightFrom: 22, nightTo: 6, perMin: 0, minFare: 1.0, nightMinFare: 1.0, commission: 0.07, radiusKm: 4, captainCancelFee: 0.5, riderCancelFee: 1.0, welcomeDiscount: 0.5, topupLimit: 5, maxWallet: 200, minCaptainBalance: -3, pointsPerJod: 10, pointValue: 0.01, minRedeem: 100, otpBalance: null, mapsKey: '', serviceName: 'ستاندرد' };
+  const settings = { includedKm: 3, includedFare: 1, extraPerKm: 1 / 3, walletPerTrip: 0.25, signupWallet: 10, perMin: 0, minFare: 1.0, commission: 0.07, radiusKm: 4, captainCancelFee: 0.5, riderCancelFee: 0, welcomeDiscount: 0, topupLimit: 5, maxWallet: 200, minCaptainBalance: -3, demoCaptains: false, autoN: { capRemind: true, capEvery: 15, riderMkt: true, mktTitle: 'QCAR 🚕', mktBody: 'كيو كار أوفر لجيبتك! اطلب مشوارك ووفر مع كل رحلة.', mktTimes: '18:00', mktTarget: 'all' }, routeUrl: 'https://router.project-osrm.org', pointsPerJod: 10, pointValue: 0.01, minRedeem: 100, otpBalance: null, mapsKey: '', serviceName: 'ستاندرد' };
   const users = [
     { id: 'adm1', role: 'admin', name: 'المدير العام', phone: '0790000000', pass: '123456', status: 'active', perms: 'all', createdAt: t - 40 * DAY },
-    { id: 'r1', role: 'rider', name: 'عبدالله', phone: '0791111111', pass: '123456', status: 'active', wallet: 4.5, points: 120, rating: 4.9, createdAt: t - 20 * DAY },
+    { id: 'r1', role: 'rider', name: 'عبدالله', phone: '0791111111', pass: '123456', status: 'active', wallet: 10, walletOn: true, points: 2400, rating: 4.9, createdAt: t - 20 * DAY },
     { id: 'c1', role: 'captain', name: 'طارق', phone: '0792222222', pass: '123456', status: 'active', wallet: 5, rating: 4.8, online: false, loc: jitter(C0, 1.2), car: { model: 'هيونداي إلنترا 2019', color: 'أبيض', plate: '17-30214' }, sessions: [], createdAt: t - 18 * DAY },
   ];
   const cn = ['أحمد خليل', 'محمد عودة', 'سامر ناصر', 'يوسف حمدان', 'ليث بني هاني', 'عمر الزعبي', 'باسل القطامي', 'حمزة العمري'];
@@ -235,9 +273,9 @@ function seed() {
   users.push({ id: 'p2', role: 'captain', name: 'رامي حداد', phone: '0775559876', pass: '123456', status: 'pending', wallet: 0, rating: 5, car: { model: 'تويوتا كامري 2018', color: 'رمادي', plate: '31-55210' }, docs: {}, sessions: [], createdAt: t - 26 * 36e5 });
   const rn = ['نور', 'ليلى', 'خالد', 'رنا', 'زيد', 'هبة', 'مازن', 'دانة', 'سيف', 'لين'];
   rn.forEach((n, i) => users.push({ id: 'rr' + i, role: 'rider', name: n, phone: '07' + (9 - i % 2) + String(2000000 + i * 91357).slice(0, 7), pass: '123456', status: i === 9 ? 'banned' : 'active', wallet: r3(i * 0.75), points: i * 23, rating: 4.7, createdAt: t - (14 - i) * DAY }));
-  const db = { users, settings, trips: [], tx: [], notifs: [], promos: [], zones: [], resets: [], inbox: [], topups: [], bans: [], rev: 0 };
+  const db = { users, settings, wheel: null, trips: [], tx: [], notifs: [], promos: [], zones: [], resets: [], inbox: [], topups: [], bans: [], rev: 0 };
   db.promos = [{ id: uid(), code: 'WELCOME', type: 'fixed', value: 0.5, maxUses: 500, used: 37, usedBy: [], active: true, createdAt: t - 9 * DAY }, { id: uid(), code: 'IRBID20', type: 'percent', value: 20, maxUses: 100, used: 12, usedBy: [], active: true, expires: t + 20 * DAY, createdAt: t - 3 * DAY }];
-  db.zones = [{ id: uid(), name: 'وسط البلد', lat: 32.5560, lng: 35.8497, radius: 0.8, mult: 1.2, active: true }];
+  db.zones = [{ id: uid(), name: 'وسط البلد', lat: 32.5560, lng: 35.8497, radius: 0.8, mult: 1.2, active: false }];
   // رحلات سابقة للرسوم البيانية
   DB.data = db;
   const riders = users.filter(u => u.role === 'rider' && u.status === 'active'), caps = users.filter(u => u.bot);
@@ -247,7 +285,7 @@ function seed() {
       const at = startOfDay(t - d * DAY) + (8 + (k * 13) % 14) * 36e5 + k * 97000; if (at > t - 6e5) continue;
       const a = PLACES[(k + d) % PLACES.length], b = PLACES[(k * 3 + d + 2) % PLACES.length]; if (a === b) continue;
       const km = r3(roadKm(a, b)), mins = etaMin(km), cancelled = (k + d) % 7 === 3;
-      const fare = calcFare({ km, mins, from: a }); if (cancelled) { fare.cancelFee = settings.riderCancelFee; fare.total = fare.cancelFee; }
+      const fare = calcFare({ km, from: a }); if (cancelled) { fare.total = 0; fare.cash = 0; }
       const r = riders[(k + d) % riders.length], c = caps[(k * 5 + d) % caps.length];
       db.trips.push({ id: uid(), riderId: r.id, captainId: c.id, from: { name: a.name, lat: a.lat, lng: a.lng }, to: { name: b.name, lat: b.lat, lng: b.lng }, status: cancelled ? 'cancelled' : 'completed', cancelledBy: cancelled ? 'rider' : null, pay: k % 4 === 0 ? 'wallet' : 'cash', km: cancelled ? 0 : km, est: { ...fare, km, mins }, fare, createdAt: at, startAt: at + 4 * 6e4, endAt: at + (4 + mins) * 6e4, riderRating: cancelled ? 0 : 4 + (k % 2), rated: true });
     }

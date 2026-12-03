@@ -400,3 +400,63 @@ body[data-app=captain] .nb-ic{background:#000;color:var(--lime);border:1px solid
 .nb.ring{border-color:var(--lime);background:#2a2f06;box-shadow:0 0 0 2px var(--lime),0 12px 32px #000a;animation:nbin .32s cubic-bezier(.2,.9,.3,1.2),ringpulse .75s ease-in-out .32s infinite alternate}
 @keyframes ringpulse{to{box-shadow:0 0 0 6px rgba(228,255,26,.35),0 12px 32px #000a}}
 .nb.ring .nb-t{font-size:18px}
+
+/* ---------- محفظة الراكب ---------- */
+.wallet.rw{gap:12px}
+.wtog{gap:14px;background:#000;border-radius:16px;padding:12px 14px}
+.wtog span{display:grid;gap:2px}
+.card.ex{display:grid;gap:8px}
+
+/* ---------- الكابتن: النطاق، نشط، الطلب ---------- */
+.radbox{position:absolute;left:14px;z-index:4;display:flex;align-items:center;gap:6px;background:#111;border:1px solid #333;border-radius:18px;padding:5px;box-shadow:0 6px 18px #0008}
+.radbox button{width:40px;height:40px;border-radius:12px;background:#222;color:var(--lime);font:700 22px/1 var(--f)}
+.radbox span{display:grid;justify-items:center;min-width:78px;line-height:1.2}
+.radbox small{font-size:11px;color:var(--mute)}
+.radbox b{font-size:17px;color:#fff}
+.activebtn{position:relative;animation:actpulse 1.4s ease-in-out infinite}
+.activebtn .pulse-dot{width:12px;height:12px;border-radius:50%;background:#000;box-shadow:0 0 0 0 rgba(0,0,0,.5);animation:dotpulse 1.4s infinite}
+@keyframes actpulse{0%,100%{box-shadow:0 0 0 0 rgba(228,255,26,.55)}50%{box-shadow:0 0 0 12px rgba(228,255,26,0)}}
+@keyframes dotpulse{0%{box-shadow:0 0 0 0 rgba(0,0,0,.6)}100%{box-shadow:0 0 0 10px rgba(0,0,0,0)}}
+.reqbtns .big2{min-height:64px;font-size:20px}
+.panel .req{gap:10px}
+
+/* ---------- أزرار التكبير وانقطاع الإنترنت ---------- */
+.zoombox{position:absolute;right:14px;top:max(140px,26%);z-index:4;display:grid;background:#fff;border-radius:14px;overflow:hidden;box-shadow:0 4px 14px #0004}
+.zoombox button{width:46px;height:46px;font:600 26px/1 var(--f);color:#111;background:#fff}
+.zoombox button+button{border-top:1px solid #e5e5e5}
+.osm.dark .zoombox,.smap.dark .zoombox{background:#1f1f1f}
+.osm.dark .zoombox button,.smap.dark .zoombox button{background:#1f1f1f;color:#fff}
+#netbar{position:fixed;top:0;left:0;right:0;z-index:80;background:#ff5a5a;color:#fff;text-align:center;font-weight:600;font-size:14px;padding:calc(6px + env(safe-area-inset-top,0px)) 12px 6px}
+
+/* ---------- أذونات الكابتن ---------- */
+.prow{display:grid;grid-template-columns:auto minmax(0,1fr);gap:12px;align-items:center}
+.prow>div{display:grid;gap:3px}
+.prow .btn{grid-column:1/-1;width:100%}
+.prow .sq{width:48px;height:48px;border-radius:14px;background:var(--s3);color:var(--lime);display:grid;place-items:center}
+.prow .sq.lime{background:var(--lime);color:var(--limeI)}
+.prow.ok{border-color:rgba(228,255,26,.4)}
+
+/* ---------- دولاب الحظ ---------- */
+.whhead{display:grid;grid-template-columns:1fr 1fr;text-align:center}
+.whhead b{display:block;font-size:30px;font-weight:600}
+.whwrap{position:relative;width:300px;height:300px;margin:6px auto 10px;display:grid;place-items:center}
+.whrot{position:relative;border-radius:50%;filter:drop-shadow(0 10px 24px #0009)}
+.whrot svg{display:block}
+.whl{position:absolute;left:50%;top:50%;width:80px;text-align:center;font:700 11.5px/1.2 var(--f);color:#111;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.whtx{font:700 12px var(--f);fill:#111}
+.whpin{position:absolute;top:-6px;left:50%;transform:translateX(-50%);width:0;height:0;border-left:16px solid transparent;border-right:16px solid transparent;border-top:30px solid #fff;z-index:2;filter:drop-shadow(0 3px 4px #0008)}
+.whbtn{position:absolute;width:30%;aspect-ratio:1;border-radius:50%;background:#111;color:var(--lime);border:4px solid var(--lime);font:700 16px/1.2 var(--f);box-shadow:0 6px 18px #000a}
+.whbtn:disabled{opacity:1;color:#777;border-color:#555}
+.prz{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+.prz .st b{font-size:14px}
+.terms{margin:10px 0 0;padding-inline-start:18px;display:grid;gap:6px;color:#cfcfcf;font-size:14px}
+.bar{height:8px;border-radius:8px;background:#2a2a2a;overflow:hidden;margin:10px 0 6px}
+.bar i{display:block;height:100%;background:var(--lime)}
+.celeb{position:relative;overflow:hidden;display:grid;gap:6px;padding-bottom:8px}
+.celeb h1{font-size:30px;margin:0}
+.confetti i{position:absolute;top:-10px;left:calc(var(--i) * 4.2%);width:8px;height:14px;background:var(--lime);opacity:.9;animation:conf 1.8s ease-in calc(var(--i) * .05s) forwards;transform:rotate(calc(var(--i) * 37deg))}
+.confetti i:nth-child(3n){background:#fff}.confetti i:nth-child(4n){background:#ff5fa2}
+@keyframes conf{to{transform:translateY(420px) rotate(540deg);opacity:0}}
+
+.wtog b{font-size:17px;font-weight:600}
+.wallet.rw>b.num{font-size:40px}

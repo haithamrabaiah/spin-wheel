@@ -61,6 +61,8 @@ const GStyle = {
 const ll = p => ({ lat: typeof p.lat === 'function' ? p.lat() : p.lat, lng: typeof p.lng === 'function' ? p.lng() : p.lng });
 const Geo = {
   cache: {}, lib: {},
+  // طابور بسيط: طلب واحد بالثانية لكل خادم مجاني (سياسة Nominatim و OSRM العام)
+  q: {}, async polite(host, fn) { const last = this.q[host] || 0, wait = Math.max(0, last + 1100 - Date.now()); this.q[host] = Date.now() + wait; if (wait) await new Promise(r => setTimeout(r, wait)); return fn(); },
   async get(url) { const c = new AbortController(); const t = setTimeout(() => c.abort(), 7000); try { const r = await fetch(url, { signal: c.signal }); if (!r.ok) throw new Error('HTTP ' + r.status); return await r.json(); } finally { clearTimeout(t); } },
   async imp(n) { if (!(n in this.lib)) { try { this.lib[n] = await google.maps.importLibrary(n); } catch (e) { this.lib[n] = null; } } return this.lib[n]; },
   async route(a, b) {
@@ -85,7 +87,8 @@ const Geo = {
     }
     if (!r && Maps.mode === 'osm') {
       try {
-        const j = await Geo.get(`https://router.project-osrm.org/route/v1/driving/${a.lng.toFixed(6)},${a.lat.toFixed(6)};${b.lng.toFixed(6)},${b.lat.toFixed(6)}?overview=full&geometries=geojson`);
+        const base = (S().routeUrl || 'https://router.project-osrm.org').replace(/\/$/, '');
+        const j = await Geo.polite('route', () => Geo.get(`${base}/route/v1/driving/${a.lng.toFixed(6)},${a.lat.toFixed(6)};${b.lng.toFixed(6)},${b.lat.toFixed(6)}?overview=full&geometries=geojson`));
         const rt = j.routes && j.routes[0];
         if (rt) r = { path: rt.geometry.coordinates.map(c => ({ lat: c[1], lng: c[0] })), km: rt.distance / 1000, mins: Math.max(1, Math.round(rt.duration / 60)) };
       } catch (e) { console.warn('OSRM:', e.message); }
@@ -133,9 +136,10 @@ const Geo = {
     }
     else if (Maps.mode === 'osm') {
       try {
-        const j = await Geo.get(`https://nominatim.openstreetmap.org/reverse?lat=${p.lat.toFixed(6)}&lon=${p.lng.toFixed(6)}&format=jsonv2&zoom=17&accept-language=ar`);
+        const rk = p.lat.toFixed(4) + ',' + p.lng.toFixed(4); if (this.cache['rv' + rk]) return this.cache['rv' + rk];
+        const j = await Geo.polite('nominatim', () => Geo.get(`https://nominatim.openstreetmap.org/reverse?lat=${p.lat.toFixed(6)}&lon=${p.lng.toFixed(6)}&format=jsonv2&zoom=17&accept-language=ar`));
         const a = j.address || {}; const n = [j.name || a.road || a.pedestrian, a.neighbourhood || a.suburb || a.quarter || a.city || a.town || a.village].filter(Boolean);
-        if (n.length) return [...new Set(n)].join('، ');
+        if (n.length) return this.cache['rv' + rk] = [...new Set(n)].join('، ');
       } catch (e) { console.warn('Nominatim:', e.message); }
     }
     let best = null, bd = 1e9; for (const q of PLACES) { const d = hav(p, q); if (d < bd) { bd = d; best = q; } }
@@ -160,6 +164,14 @@ class MapView {
   }
   destroy() { this.alive = false; this.ro && this.ro.disconnect(); if (this.mm) { try { this.mm.remove(); } catch (e) { } this.mm = null; } if (this.lm) { const old = this.lm; this.lm = null; try { old.stop(); old.off(); } catch (e) { } this.lw && this.lw.remove(); } }
   onClick(cb) { this.click = cb; }
+  zoomBy(d) {
+    this.hold = now() + 10000;
+    if (this.mm) this.mm.easeTo({ zoom: this.mm.getZoom() + d, duration: 250 });
+    else if (this.lm) this.lm.setZoom(this.lm.getZoom() + d);
+    else if (this.gm) this.gm.setZoom(this.gm.getZoom() + d);
+    else if (this.vb) { const f = d > 0 ? .6 : 1.66, cx = this.vb.x + this.vb.w / 2, cy = this.vb.y + this.vb.h / 2; this.tv = { w: this.vb.w * f, h: this.vb.h * f, x: cx - this.vb.w * f / 2, y: cy - this.vb.h * f / 2 }; }
+  }
+  addZoom() { const z = document.createElement('div'); z.className = 'zoombox'; z.innerHTML = '<button aria-label="تكبير">+</button><button aria-label="تصغير">−</button>'; const [a, b] = z.children; a.onclick = e => { e.stopPropagation(); this.zoomBy(1); }; b.onclick = e => { e.stopPropagation(); this.zoomBy(-1); }; this.el.appendChild(z); this.zb = z; }
 
   /* ----- Google ----- */
   initG() {
@@ -184,7 +196,7 @@ class MapView {
     mm.once('load', () => { const c = this.lw.querySelector('.maplibregl-ctrl-attrib'); if (c) c.classList.remove('maplibregl-compact-show'); });
     mm.touchZoomRotate.disableRotation();
     this.mmReady = false;
-    mm.on('load', () => { this.mmReady = true; for (const [id, d] of Object.entries(this.data.ln)) this.line(id, d.path, d.style); for (const [id, d] of Object.entries(this.data.cc)) this.circle(id, d.p, d.r); });
+    mm.on('load', () => { this.mmReady = true; for (const [id, d] of Object.entries(this.data.ln)) this.line(id, d.path, d.style); for (const [id, d] of Object.entries(this.data.cc)) this.circle(id, d.p, d.r, d.color); });
     mm.on('click', e => this.click && this.click({ lat: e.lngLat.lat, lng: e.lngLat.lng }));
     mm.on('dragstart', () => { this.hold = now() + 8000; });
     mm.on('wheel', () => { this.hold = now() + 8000; });
@@ -198,7 +210,7 @@ class MapView {
     this.el.className = this.el.className.replace(/\bosm\b|\bgl\b|\blight\b|\bdark\b/g, '').trim(); this.el.innerHTML = '';
     this.ln = {}; this.cc = {}; this.fk = null; fn();
     for (const [id, d] of Object.entries(this.data.ln)) this.line(id, d.path, d.style);
-    for (const [id, d] of Object.entries(this.data.cc)) this.circle(id, d.p, d.r);
+    for (const [id, d] of Object.entries(this.data.cc)) this.circle(id, d.p, d.r, d.color);
   }
   mEl(kind, label) { const d = document.createElement('div'); d.className = 'mlk'; d.innerHTML = `<svg width="80" height="80" viewBox="-40 -40 80 80">${MapView.mkSvg(kind, label)}</svg>`; return d; }
   mLine(id, path, style) {
@@ -213,12 +225,12 @@ class MapView {
       this.ln[id] = { ml: [src + '-a'], src };
     }
   }
-  mCircle(id, p, rKm) {
+  mCircle(id, p, rKm, color = '#ff5fa2') {
     const mm = this.mm, src = 'cc-' + id, pts = [];
     for (let i = 0; i <= 64; i++) { const a = i / 64 * Math.PI * 2; pts.push([p.lng + Math.sin(a) * rKm / (111.3 * Math.cos(p.lat * Math.PI / 180)), p.lat + Math.cos(a) * rKm / 110.5]); }
     mm.addSource(src, { type: 'geojson', data: { type: 'Feature', geometry: { type: 'Polygon', coordinates: [pts] } } });
-    mm.addLayer({ id: src + '-f', type: 'fill', source: src, paint: { 'fill-color': '#ff5fa2', 'fill-opacity': .15 } });
-    mm.addLayer({ id: src + '-l', type: 'line', source: src, paint: { 'line-color': '#ff5fa2', 'line-width': 1.5 } });
+    mm.addLayer({ id: src + '-f', type: 'fill', source: src, paint: { 'fill-color': color, 'fill-opacity': .13 } });
+    mm.addLayer({ id: src + '-l', type: 'line', source: src, paint: { 'line-color': color, 'line-width': 2 } });
     this.cc[id] = { ml: [src + '-f', src + '-l'], src };
   }
   mRemove(o) { if (!this.mm) return; for (const l of o.ml) if (this.mm.getLayer(l)) this.mm.removeLayer(l); if (this.mm.getSource(o.src)) this.mm.removeSource(o.src); }
@@ -247,7 +259,7 @@ class MapView {
     this.ro && this.ro.disconnect(); const old = this.lm; this.lm = null; try { old.stop(); old.off(); } catch (e) { } this.lw.remove(); this.lw = null; this.el.className = this.el.className.replace(/\bosm\b|\blight\b|\bdark\b/g, '').trim(); this.el.innerHTML = '';
     this.mk = {}; this.ln = {}; this.cc = {}; this.fk = null; this.initS();
     for (const [id, d] of Object.entries(this.data.ln)) this.line(id, d.path, d.style);
-    for (const [id, d] of Object.entries(this.data.cc)) this.circle(id, d.p, d.r);
+    for (const [id, d] of Object.entries(this.data.cc)) this.circle(id, d.p, d.r, d.color);
   }
   oIcon(kind, label) { return L.divIcon({ className: 'lmk', iconSize: [0, 0], html: `<svg width="80" height="80" viewBox="-40 -40 80 80">${MapView.mkSvg(kind, label)}</svg>` }); }
 
@@ -329,12 +341,12 @@ class MapView {
     }
   }
   unline(id) { delete this.data.ln[id]; const l = this.ln[id]; if (!l) return; if (l.ml) { this.mRemove(l); delete this.ln[id]; return; } Array.isArray(l) ? l.forEach(x => x.setMap ? x.setMap(null) : x.remove()) : l.remove(); delete this.ln[id]; }
-  circle(id, p, rKm) {
-    const c = this.cc[id]; if (c) { c.ml ? this.mRemove(c) : c.setMap ? c.setMap(null) : c.remove(); delete this.cc[id]; } delete this.data.cc[id]; if (!p) return; this.data.cc[id] = { p, r: rKm };
-    if (this.mm) { if (this.mmReady) this.mCircle(id, p, rKm); return; }
-    if (this.lm) { this.cc[id] = L.circle([p.lat, p.lng], { radius: rKm * 1000, color: '#ff5fa2', weight: 1.5, fillOpacity: .15, interactive: false }).addTo(this.lm); return; }
-    if (this.gm) this.cc[id] = new google.maps.Circle({ map: this.gm, center: p, radius: rKm * 1000, fillColor: '#ff5fa2', fillOpacity: .15, strokeColor: '#ff5fa2', strokeWeight: 1.5 });
-    else { const q = MapView.proj(p); const e = document.createElementNS('http://www.w3.org/2000/svg', 'circle'); e.setAttribute('cx', q.x); e.setAttribute('cy', q.y); e.setAttribute('r', rKm * 1000); e.setAttribute('class', 'm-zone'); this.gZ.appendChild(e); this.cc[id] = e; }
+  circle(id, p, rKm, color = '#ff5fa2') {
+    const c = this.cc[id]; if (c) { c.ml ? this.mRemove(c) : c.setMap ? c.setMap(null) : c.remove(); delete this.cc[id]; } delete this.data.cc[id]; if (!p) return; this.data.cc[id] = { p, r: rKm, color };
+    if (this.mm) { if (this.mmReady) this.mCircle(id, p, rKm, color); return; }
+    if (this.lm) { this.cc[id] = L.circle([p.lat, p.lng], { radius: rKm * 1000, color, weight: 1.5, fillOpacity: .15, interactive: false }).addTo(this.lm); return; }
+    if (this.gm) this.cc[id] = new google.maps.Circle({ map: this.gm, center: p, radius: rKm * 1000, fillColor: color, fillOpacity: .15, strokeColor: color, strokeWeight: 1.5 });
+    else { const q = MapView.proj(p); const e = document.createElementNS('http://www.w3.org/2000/svg', 'circle'); e.setAttribute('cx', q.x); e.setAttribute('cy', q.y); e.setAttribute('r', rKm * 1000); e.setAttribute('class', 'm-zone'); e.style.fill = color + '26'; e.style.stroke = color; this.gZ.appendChild(e); this.cc[id] = e; }
   }
   fit(points, { bottom = 0, top = 115, minKm = 1.2 } = {}) {
     points = points.filter(Boolean); if (!points.length) return;

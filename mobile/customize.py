@@ -91,7 +91,7 @@ for app, cfg in APPS.items():
         write(f'{res}/values/strings.xml', strings)
         man = os.path.join(root, 'android/app/src/main/AndroidManifest.xml'); s = open(man).read()
         perms = ['ACCESS_COARSE_LOCATION', 'ACCESS_FINE_LOCATION', 'VIBRATE', 'POST_NOTIFICATIONS']
-        if app == 'captain': perms += ['FOREGROUND_SERVICE', 'FOREGROUND_SERVICE_LOCATION', 'WAKE_LOCK']
+        if app == 'captain': perms += ['FOREGROUND_SERVICE', 'FOREGROUND_SERVICE_LOCATION', 'WAKE_LOCK', 'CAMERA']
         for pm in perms:
             line = f'    <uses-permission android:name="android.permission.{pm}" />'
             if line not in s: s = s.replace('    <uses-permission android:name="android.permission.INTERNET" />', '    <uses-permission android:name="android.permission.INTERNET" />\n' + line)
@@ -124,5 +124,7 @@ for app, cfg in APPS.items():
         if app == 'captain':
             s = setkey(s, 'NSLocationAlwaysAndWhenInUseUsageDescription', '<string>حتى توصلك طلبات الرحلات وانت متصل حتى لو الشاشة مقفولة</string>')
             s = setkey(s, 'UIBackgroundModes', '<array>\n\t\t<string>location</string>\n\t</array>')
+            s = setkey(s, 'NSCameraUsageDescription', '<string>لتصوير الهوية وأوراق السيارة عند التسجيل</string>')
+            s = setkey(s, 'NSPhotoLibraryUsageDescription', '<string>لاختيار صور الهوية وأوراق السيارة عند التسجيل</string>')
         open(pl, 'w').write(s)
     print('customized', app)

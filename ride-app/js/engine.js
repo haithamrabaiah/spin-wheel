@@ -31,7 +31,7 @@ const Engine = {
       return false;
     }
     if (o) { trip.declined = [...(trip.declined || []), o.cid]; trip.offer = null; }
-    const cands = DB.data.users.filter(u => isOnline(u) && !busy(u.id) && !(trip.declined || []).includes(u.id) && u.loc && hav(u.loc, trip.from) <= s.radiusKm && (u.wallet ?? 0) >= s.minCaptainBalance)
+    const cands = DB.data.users.filter(u => isOnline(u) && !busy(u.id) && !(trip.declined || []).includes(u.id) && u.loc && hav(u.loc, trip.from) <= (u.radiusKm ?? s.radiusKm) && (u.wallet ?? 0) >= s.minCaptainBalance)
       .sort((a, b) => (!!a.bot - !!b.bot) || hav(a.loc, trip.from) - hav(b.loc, trip.from));
     const c = cands[0];
     if (!c) { if (trip.declined?.length) trip.declined = []; return !!o; }
@@ -51,7 +51,7 @@ const Engine = {
   move(trip, cap, t) {
     if (!trip.leg) return false;
     const f = (t - trip.leg.start) / trip.leg.dur, p = along(trip.leg.path, f);
-    cap.loc = { lat: p.lat, lng: p.lng, h: p.h }; trip.capLoc = cap.loc;
+    cap.loc = { lat: p.lat, lng: p.lng, h: p.h }; trip.capLoc = cap.loc; trip.capLocAt = t; trip.capDemo = true;
     if (trip.status === 'ongoing') trip.kmDone = r3(trip.leg.km * Math.min(1, f));
     return f >= 1;
   },
@@ -71,7 +71,7 @@ const Engine = {
     return false;
   },
   driveHuman(trip, cap, t) {
-    if (App.gps && Maps.mode !== 'draw') return false; // الحركة من GPS الحقيقي
+    return false; // الكابتن الحقيقي: موقعه من GPS الجوال فقط، بدون أي محاكاة
     if (trip.status === 'accepted') {
       const key = trip.id + ':p'; if (trip.legKey !== key) { trip.legKey = key; trip.leg = null; this.plan(trip, cap, trip.from, key); return true; }
       if (trip.leg && (t - trip.leg.start) / trip.leg.dur < 1.05) { this.move(trip, cap, t); return true; }
@@ -84,27 +84,32 @@ const Engine = {
     return false;
   },
   completeIn(db, trip, endP) {
+    if (!trip || trip.status === 'completed' || trip.settled) return; // حماية من الاحتساب مرتين
     const s = db.settings, t = now();
     const end = trip.to || { ...endP, name: endP.name || 'نقطة النزول' };
     const km = trip.to ? (trip.est?.km || roadKm(trip.from, trip.to)) : Math.max(trip.kmDone || 0, roadKm(trip.from, end));
-    const mins = trip.startAt ? Math.max(1, Math.round((t - trip.startAt) / 60000 * 6)) : etaMin(km);
     const promo = trip.promoId ? db.promos.find(p => p.id === trip.promoId) : null;
     const rider = db.users.find(u => u.id === trip.riderId), cap = db.users.find(u => u.id === trip.captainId);
-    const fare = calcFare({ km, mins: s.perMin ? mins : 0, from: trip.from, promo, rider, at: trip.startAt || trip.createdAt });
-    trip.fare = fare; trip.km = r3(km); trip.status = 'completed'; trip.endAt = t; trip.leg = null; trip.rated = false;
+    const fare = calcFare({ km, from: trip.from, promo, rider });
+    trip.fare = fare; trip.km = r3(km); trip.status = 'completed'; trip.endAt = t; trip.leg = null; trip.rated = false; trip.settled = true;
     if (!trip.to) trip.to = { name: 'رحلة بدون وجهة • نقطة النزول', lat: end.lat, lng: end.lng, open: true };
-    const comm = r3(fare.total * s.commission);
-    let paidWallet = 0;
-    if (trip.pay === 'wallet' && rider) { paidWallet = Math.min(Math.max(0, rider.wallet), fare.total); rider.wallet = r3(rider.wallet - paidWallet); addTx(db, rider.id, -paidWallet, 'دفع رحلة من المحفظة'); }
-    trip.cashDue = r3(fare.total - paidWallet);
-    if (cap) { cap.wallet = r3((cap.wallet || 0) + paidWallet - comm); addTx(db, cap.id, paidWallet - comm, `رحلة: ${paidWallet ? 'دفع محفظة' : 'نقداً'} ناقص العمولة`); cap.trips = (cap.trips || 0) + 1; }
+    // العمولة: داخلية للإدارة فقط
+    const rate = s.commission ?? 0.07, comm = r2(fare.total * rate);
+    trip.commissionRate = rate; trip.commission = comm; trip.captainNet = r2(fare.total - comm); trip.cashDue = fare.cash;
+    // 0.25 من محفظة الراكب لمحفظة الكابتن
+    if (fare.wallet > 0 && rider) { rider.wallet = r2((rider.wallet || 0) - fare.wallet); addTx(db, rider.id, -fare.wallet, 'خصم رحلة من محفظة QCAR'); }
+    if (cap) {
+      if (fare.wallet > 0) { cap.wallet = r2((cap.wallet || 0) + fare.wallet); addTx(db, cap.id, fare.wallet, 'من محفظة الراكب'); }
+      cap.wallet = r2((cap.wallet || 0) - comm); db.tx.unshift({ id: uid(), userId: cap.id, amount: -comm, note: 'عمولة QCAR', by: 'system', at: now(), internal: true, tripId: trip.id });
+      cap.trips = (cap.trips || 0) + 1;
+    }
     if (rider) rider.points = (rider.points || 0) + Math.floor(fare.total * s.pointsPerJod);
     if (promo) { promo.used = (promo.used || 0) + 1; promo.usedBy = [...(promo.usedBy || []), trip.riderId]; }
   },
   cancelIn(db, trip, by, note = '') {
     const s = db.settings, rider = db.users.find(u => u.id === trip.riderId), cap = db.users.find(u => u.id === trip.captainId);
     const fare = { ...(trip.est || calcFare({})), cancelFee: 0 };
-    if (by === 'rider' && ['accepted', 'arrived'].includes(trip.status) && s.riderCancelFee > 0) {
+    if (false && by === 'rider') { // بدون رسوم إلغاء على الراكب
       fare.cancelFee = s.riderCancelFee; rider.wallet = r3((rider.wallet || 0) - fare.cancelFee); addTx(db, rider.id, -fare.cancelFee, 'رسوم إلغاء رحلة');
       if (cap) { const net = r3(fare.cancelFee * (1 - s.commission)); cap.wallet = r3((cap.wallet || 0) + net); addTx(db, cap.id, net, 'تعويض إلغاء من الراكب'); }
     }

@@ -1,8 +1,8 @@
 /* ===== لوحة الإدارة ===== */
 const PAGES = [
   ['stats', 'activity', 'الإحصائيات'], ['live', 'radio', 'الرحلات المباشرة'], ['trips', 'car', 'جميع الرحلات'], ['captains', 'userCheck', 'إدارة الكباتن'], ['riders', 'users', 'إدارة الركاب'],
-  ['approvals', 'checkCircle', 'الموافقات'], ['fares', 'dollar', 'إعدادات الأجرة'], ['loyalty', 'gift', 'نقاط الولاء'], ['zones', 'pin', 'مناطق الازدحام'], ['promos', 'ticket', 'أكواد الخصم'],
-  ['sendcode', 'send', 'إرسال كود'], ['addbal', 'search', 'إضافة رصيد'], ['topups', 'wallet', 'شحن المحفظة'], ['bans', 'ban', 'حظر كابتن'], ['notifs', 'bell', 'الإشعارات'],
+  ['approvals', 'checkCircle', 'الموافقات'], ['fares', 'dollar', 'إعدادات الأجرة'], ['commissions', 'trend', 'العمولات والإيرادات'], ['loyalty', 'gift', 'نقاط الولاء'], ['zones', 'pin', 'مناطق الازدحام'], ['promos', 'ticket', 'أكواد الخصم'],
+  ['sendcode', 'send', 'إرسال كود'], ['addbal', 'search', 'إضافة رصيد'], ['topups', 'wallet', 'شحن المحفظة'], ['bans', 'ban', 'حظر كابتن'], ['notifs', 'bell', 'الإشعارات'], ['autonotifs', 'clock', 'الإشعارات التلقائية'], ['wheel', 'gift', 'إدارة دولاب الحظ'],
   ['test', 'flask', 'اختبار'], ['resets', 'key', 'استعادة كلمة المرور'], ['inbox', 'inbox', 'البريد الوارد'], ['roles', 'shield', 'الرتب والصلاحيات'],
 ];
 const LIVE_PAGES = ['stats', 'live', 'captains', 'trips', 'approvals', 'topups', 'resets', 'inbox'];
@@ -106,8 +106,8 @@ const Admin = {
   /* ---------- الكباتن ---------- */
   capStats(c) {
     const L = DB.data.trips.filter(t => t.captainId === c.id), done = L.filter(t => t.status === 'completed');
-    const gross = done.reduce((s, t) => s + t.fare.total, 0);
-    return { n: done.length, cancels: L.filter(t => t.status === 'cancelled' && t.cancelledBy === 'captain').length, earn: gross * (1 - S().commission), comm: gross * S().commission };
+    const gross = done.reduce((s, t) => s + t.fare.total, 0), comm = done.reduce((s, t) => s + (t.commission ?? r2(t.fare.total * S().commission)), 0);
+    return { n: done.length, cancels: L.filter(t => t.status === 'cancelled' && t.cancelledBy === 'captain').length, earn: gross - comm, comm };
   },
   capStatus(c) { return c.status === 'banned' ? ['موقوف', 'bad'] : c.status === 'pending' ? ['بانتظار الموافقة', 'warn'] : c.status === 'rejected' ? ['مرفوض', 'bad'] : isOnline(c) ? [busy(c.id) ? 'في رحلة' : 'متصل', 'ok'] : ['غير متصل', '']; },
   p_captains() {
@@ -190,16 +190,85 @@ const Admin = {
   p_fares() {
     const s = S();
     this.after = () => {
-      $('#ff').onsubmit = e => { e.preventDefault(); const ks = ['baseFare', 'perKm', 'nightBase', 'nightPerKm', 'nightFrom', 'nightTo', 'nightMinFare', 'perMin', 'minFare', 'commission', 'radiusKm', 'captainCancelFee', 'riderCancelFee', 'welcomeDiscount', 'topupLimit', 'maxWallet', 'minCaptainBalance']; const v = {}; for (const k of ks) { const x = parseFloat($('#f_' + k).value); if (isNaN(x)) return toast('تحقق من القيم المدخلة', 'bad'); v[k] = x; } if (v.commission < 0 || v.commission > 1) return toast('العمولة كسر بين 0 و 1 (مثال 0.07)', 'bad'); v.serviceName = $('#f_serviceName').value.trim() || 'ستاندرد'; DB.tx(db => Object.assign(db.settings, v)); toast('تم حفظ إعدادات الأجرة', 'ok'); this.render(true); };
+      $('#ff').onsubmit = e => { e.preventDefault();
+        const ks = ['includedFare', 'includedKm', 'extraPerKm', 'walletPerTrip', 'signupWallet', 'commission', 'radiusKm', 'captainCancelFee', 'topupLimit', 'maxWallet', 'minCaptainBalance']; const v = {};
+        for (const k of ks) { const x = parseNum($('#f_' + k).value); if (isNaN(x) || x < -100) return toast('تحقق من القيم المدخلة', 'bad'); v[k] = x; }
+        if (v.commission < 0 || v.commission > 1) return toast('العمولة كسر بين 0 و 1 (مثال 0.07)', 'bad');
+        if (v.includedKm < 0 || v.extraPerKm < 0 || v.includedFare < 0) return toast('قيم التسعيرة لازم تكون موجبة', 'bad');
+        v.serviceName = $('#f_serviceName').value.trim() || 'ستاندرد'; v.routeUrl = $('#f_routeUrl').value.trim() || 'https://router.project-osrm.org';
+        DB.tx(db => Object.assign(db.settings, v)); toast('تم حفظ الإعدادات', 'ok'); this.render(true); };
       $('#mk').onsubmit = e => { e.preventDefault(); DB.tx(db => { db.settings.mapsKey = $('#f_mapsKey').value.trim(); }); toast('تم الحفظ، جاري إعادة التحميل…', 'ok'); setTimeout(() => location.reload(), 800); };
     };
-    const ex = calcFare({ km: 5, from: null }), exD = calcFare({ km: 5, at: new Date().setHours(12, 0, 0, 0) }), exN = calcFare({ km: 5, at: new Date().setHours(23, 0, 0, 0) });
-    return `<form id="ff" class="card form">${fld('اسم الخدمة', 'f_serviceName', s.serviceName, '', 'text')}<b class="lime-t">التعرفة النهارية ☀️</b>${fld('الأجرة الأساسية (فتح العداد)', 'f_baseFare', s.baseFare, 'JOD')}${fld('سعر الكيلومتر', 'f_perKm', s.perKm, 'JOD')}
-      <b class="lime-t">التعرفة الليلية 🌙</b>${fld('الأجرة الأساسية الليلية', 'f_nightBase', s.nightBase ?? s.baseFare, 'JOD')}${fld('سعر الكيلومتر الليلي', 'f_nightPerKm', s.nightPerKm ?? s.perKm, 'JOD')}${fld('الحد الأدنى الليلي', 'f_nightMinFare', s.nightMinFare ?? s.minFare, 'JOD')}<div class="two"><div>${fld('تبدأ الساعة', 'f_nightFrom', s.nightFrom ?? 22, 'H', 'number', '1')}</div><div>${fld('تنتهي الساعة', 'f_nightTo', s.nightTo ?? 6, 'H', 'number', '1')}</div></div>
-      <b class="lime-t">عام</b>${fld('سعر الدقيقة', 'f_perMin', s.perMin, 'JOD')}${fld('الحد الأدنى للأجرة', 'f_minFare', s.minFare, 'JOD')}${fld('العمولة', 'f_commission', s.commission, 'FRACTION')}${fld('نطاق التوزيع', 'f_radiusKm', s.radiusKm, 'KM')}${fld('رسوم إلغاء الكابتن', 'f_captainCancelFee', s.captainCancelFee, 'JOD')}${fld('رسوم إلغاء الراكب', 'f_riderCancelFee', s.riderCancelFee, 'JOD')}${fld('خصم ترحيب للراكب الجديد', 'f_welcomeDiscount', s.welcomeDiscount, 'JOD')}${fld('حد الشحن لكل عملية', 'f_topupLimit', s.topupLimit, 'JOD')}${fld('الحد الأقصى لرصيد المحفظة', 'f_maxWallet', s.maxWallet, 'JOD')}${fld('الحد الأدنى لرصيد الكابتن', 'f_minCaptainBalance', s.minCaptainBalance, 'JOD')}
-      <p class="mute sm">مثال رحلة 5 كم: نهاراً <b class="num lime-t">${JOD(exD.total)}</b>، ليلاً <b class="num lime-t">${JOD(exN.total)}</b> (بدون خصومات). الآن: ${ex.night ? 'تعرفة ليلية' : 'تعرفة نهارية'}</p><button class="btn lime">حفظ الإعدادات</button></form>
+    const ex = [3, 4, 6, 10].map(k => `${k} كم = <b class="num lime-t">${JOD(tripFare(k))}</b>`).join(' • ');
+    return `<form id="ff" class="card form">${fld('اسم الخدمة', 'f_serviceName', s.serviceName, '', 'text')}
+      <b class="lime-t">التسعيرة</b>${fld('أجرة أول مسافة (المسافة الأساسية)', 'f_includedFare', s.includedFare ?? 1, 'JOD')}${fld('المسافة الأساسية', 'f_includedKm', s.includedKm ?? 3, 'KM')}${fld('أجرة كل كيلومتر إضافي (تقبل كسر مثل 1/3)', 'f_extraPerKm', +(s.extraPerKm ?? 1 / 3).toFixed(6), 'JOD', 'text')}
+      <p class="mute sm">${ex}</p>
+      <b class="lime-t">المحفظة</b>${fld('رصيد الراكب عند التسجيل', 'f_signupWallet', s.signupWallet ?? 10, 'JOD')}${fld('الخصم من المحفظة لكل رحلة (يروح للكابتن)', 'f_walletPerTrip', s.walletPerTrip ?? .25, 'JOD')}
+      <b class="lime-t">عام</b>${fld('عمولة QCAR (تظهر للإدارة فقط)', 'f_commission', s.commission, 'FRACTION')}${fld('نطاق التوزيع الافتراضي (الكابتن بيغيّره من 1 لـ 10 كم)', 'f_radiusKm', s.radiusKm, 'KM')}${fld('رسوم إلغاء الكابتن', 'f_captainCancelFee', s.captainCancelFee, 'JOD')}${fld('حد الشحن لكل عملية', 'f_topupLimit', s.topupLimit, 'JOD')}${fld('الحد الأقصى لرصيد المحفظة', 'f_maxWallet', s.maxWallet, 'JOD')}${fld('الحد الأدنى لرصيد الكابتن', 'f_minCaptainBalance', s.minCaptainBalance, 'JOD')}
+      <p class="mute sm">بدون رسوم إلغاء على الراكب.</p>
+      <b class="lime-t">مزود المسارات</b>${fld('رابط خادم OSRM', 'f_routeUrl', s.routeUrl || 'https://router.project-osrm.org', '', 'text')}<small class="mute">الخادم العام المجاني للتجربة فقط وبطلب واحد بالثانية. للتشغيل الفعلي استخدم خادم OSRM خاص.</small>
+      <button class="btn lime">حفظ الإعدادات</button></form>
     <div class="card"><div class="row between"><b class="row gap lime-t">${ic('wallet', 22)} <span class="ink">رصيد رسائل التحقق (OTP)</span></b><button class="lnk" data-a="otpBal">${ic('refresh', 16)} تحديث</button></div><hr><p class="red-t" id="otpBal">تعذر جلب الرصيد الآن</p><small class="mute">يحتاج ربط مزود رسائل SMS عبر الخادم.</small></div>
     <form id="mk" class="card form"><b class="row gap">${ic('map', 22)} خرائط Google</b><p class="mute sm">${Maps.google ? '<span class="green-t">● خرائط Google تعمل</span>' : Maps.mode === 'osm' ? '<span class="green-t">● تعمل خرائط OpenStreetMap المجانية</span>. لخرائط Google أدخل المفتاح (Maps JavaScript وRoutes وPlaces (New) وGeocoding).' : 'تعمل الخريطة البديلة المرسومة (تعذر تحميل OpenStreetMap). أدخل مفتاح Google أو تحقق من الاتصال.'}</p>${fld('مفتاح API', 'f_mapsKey', s.mapsKey, 'KEY', 'text')}<button class="btn ghost">حفظ وإعادة التحميل</button></form>`;
+  },
+  p_commissions() {
+    const st = this.st, range = st.cRange || 'today', from = range === 'today' ? startOfDay() : now() - (range === '7' ? 7 : 30) * DAY;
+    const done = DB.data.trips.filter(t => t.status === 'completed' && (t.endAt || t.createdAt) >= from);
+    const comm = t => t.commission ?? r2(t.fare.total * (t.commissionRate ?? S().commission)), net = t => t.captainNet ?? r2(t.fare.total - comm(t));
+    const sum = f => done.reduce((a, t) => a + f(t), 0);
+    const byCap = {}; done.forEach(t => { const b = byCap[t.captainId] = byCap[t.captainId] || { n: 0, fare: 0, comm: 0, net: 0, wallet: 0 }; b.n++; b.fare += t.fare.total; b.comm += comm(t); b.net += net(t); b.wallet += t.fare.wallet || 0; });
+    return `<div class="seg">${[['today', 'اليوم'], ['7', 'آخر 7 أيام'], ['30', 'آخر 30 يوم']].map(([k, n]) => `<button data-crange="${k}" class="${range === k ? 'on' : ''}">${n}</button>`).join('')}</div>
+    <div class="grid2"><div class="card st"><small>عدد الرحلات</small><b class="num">${done.length}</b></div><div class="card st"><small>مجموع أجور الرحلات</small><b class="num">${n3(sum(t => t.fare.total))}</b></div><div class="card st"><small>عمولة QCAR (${Math.round(S().commission * 100)}%)</small><b class="num lime-t">${n3(sum(comm))}</b></div><div class="card st"><small>مستحقات الكباتن</small><b class="num">${n3(sum(net))}</b></div><div class="card st"><small>المدفوع من محافظ الركاب</small><b class="num">${n3(sum(t => t.fare.wallet || 0))}</b></div><div class="card st"><small>المدفوع نقداً</small><b class="num">${n3(sum(t => cashOf(t.fare)))}</b></div></div>
+    <p class="mute sm">العمولة بتظهر للإدارة فقط، وما بتظهر للكابتن بأي شاشة.</p>
+    <h3>حسب الكابتن</h3><div class="tbl"><table><thead><tr><th>الكابتن</th><th>رحلات</th><th>الأجور</th><th>العمولة</th><th>المستحق</th></tr></thead><tbody>${Object.entries(byCap).sort((a, b) => b[1].comm - a[1].comm).map(([id, b]) => `<tr><td>${esc(U(id)?.name || '-')}</td><td class="num">${b.n}</td><td class="num">${n3(b.fare)}</td><td class="num lime-t">${n3(b.comm)}</td><td class="num">${n3(b.net)}</td></tr>`).join('') || '<tr><td colspan="5" class="mute center">لا توجد رحلات</td></tr>'}</tbody></table></div>
+    <h3>آخر الرحلات</h3>${done.slice(0, 30).map(t => `<button class="card trow" data-trip="${t.id}"><div class="row between"><b>${esc(U(t.captainId)?.name || '-')}</b><span class="num mute sm">${ago(t.endAt || t.createdAt)}</span></div><div class="row between sm"><span>الأجرة <b class="num">${n3(t.fare.total)}</b> • ${(+(t.km || 0)).toFixed(2)} كم</span><span>العمولة <b class="num lime-t">${n3(comm(t))}</b> • المستحق <b class="num">${n3(net(t))}</b></span></div></button>`).join('')}`;
+  },
+  p_autonotifs() {
+    const a = AUTO_N();
+    this.after = () => { $('#anf').onsubmit = e => { e.preventDefault();
+      const ev = parseInt($('#an_every').value, 10); if (!(ev >= 5 && ev <= 720)) return toast('فترة التذكير بين 5 و 720 دقيقة', 'bad');
+      const times = $('#an_times').value.split(/[،,\s]+/).filter(Boolean); if (!times.length || times.some(x => !/^([01]?\d|2[0-3]):[0-5]\d$/.test(x))) return toast('اكتب الأوقات بصيغة 18:00 ومفصولة بفاصلة', 'bad'); if (times.length > 3) return toast('حد أقصى 3 إشعارات تسويقية باليوم', 'bad');
+      DB.tx(db => { db.settings.autoN = { capRemind: $('#an_cap').checked, capEvery: ev, riderMkt: $('#an_mkt').checked, mktTitle: $('#an_title').value.trim() || 'QCAR 🚕', mktBody: $('#an_body').value.trim(), mktTimes: times.join(','), mktTarget: $('#an_target').value }; });
+      toast('تم حفظ الإشعارات التلقائية', 'ok'); this.render(true); }; };
+    const opted = DB.data.users.filter(u => u.role === 'rider' && u.status === 'active'), out = opted.filter(u => u.mktOptIn === false).length;
+    return `<form id="anf" class="card form"><b class="lime-t">تذكير الكابتن بفتح التطبيق</b>
+      <label class="chk"><input type="checkbox" id="an_cap" ${a.capRemind ? 'checked' : ''}> تشغيل التذكير</label>
+      <div class="card in">العنوان: <b>QCAR</b><br>النص: يرجى فتح تطبيق QCAR لاستقبال الطلبات.</div>
+      ${fld('كل كم دقيقة (الافتراضي 15)', 'an_every', a.capEvery, 'MIN', 'number', '1')}
+      <small class="mute">بيوصل للكابتن «النشط» لما يكون التطبيق مسكّر أو بالخلفية، وبيوقف أول ما يفتح التطبيق أو يصير غير نشط. حد أقصى 8 تذكيرات بكل مرة.</small>
+      <hr><b class="lime-t">الحملة التسويقية للركاب</b>
+      <label class="chk"><input type="checkbox" id="an_mkt" ${a.riderMkt ? 'checked' : ''}> تشغيل الحملة</label>
+      <label for="an_title">العنوان</label><div class="inp"><input id="an_title" value="${esc(a.mktTitle)}"></div>
+      <label for="an_body">النص</label><textarea id="an_body" rows="2">${esc(a.mktBody)}</textarea>
+      ${fld('أوقات الإرسال اليومية (حتى 3، مثل 10:00,18:00)', 'an_times', a.mktTimes, 'TIME', 'text')}
+      <label for="an_target">الفئة المستهدفة</label><div class="inp"><select id="an_target"><option value="all" ${a.mktTarget === 'all' ? 'selected' : ''}>كل الركاب</option><option value="inactive" ${a.mktTarget === 'inactive' ? 'selected' : ''}>الركاب اللي ما طلبوا رحلة آخر 7 أيام</option><option value="new" ${a.mktTarget === 'new' ? 'selected' : ''}>الركاب الجدد (بدون رحلات)</option></select></div>
+      <small class="mute">للركاب فقط، وما بتوصل للي أوقفوا الإشعارات التسويقية من إعداداتهم (${out} من ${opted.length} راكب أوقفوها). ما بتأثر على إشعارات الرحلات.</small>
+      <button class="btn lime">حفظ</button></form>
+    <div class="card"><b>طريقة العمل الحالية</b><p class="mute sm">التطبيق الأصلي (أندرويد وآيفون) بيجدول هالإشعارات على جهاز المستخدم نفسه عبر نظام إشعارات الجوال، فبتوصل حتى لو التطبيق مسكّر. بالمتصفح ما بتشتغل.</p>
+      <p class="mute sm">لسا ما في خادم: إحصائيات الإرسال والتسليم ما بتنحسب، وتعديل النص من هون بيوصل للأجهزة بس بعد ما نربط التطبيق بخادم (Firebase). بعد الربط بنحوّلها لإشعارات من الخادم (FCM) مع عدّاد للإرسال والتسليم.</p></div>`;
+  },
+  p_wheel() {
+    const w = Wheel.data(), d = x => x ? new Date(x - new Date().getTimezoneOffset() * 60000).toISOString().slice(0, 10) : '';
+    this.after = () => {
+      $('#wcf').onsubmit = e => { e.preventDefault(); const cost = parseInt($('#w_cost').value, 10); if (!(cost >= 1)) return toast('عدد النقاط غير صحيح', 'bad');
+        const st = $('#w_start').value, en = $('#w_end').value; const S0 = st ? new Date(st + 'T00:00').getTime() : null, E0 = en ? new Date(en + 'T23:59').getTime() : null; if (S0 && E0 && E0 < S0) return toast('تاريخ النهاية قبل البداية', 'bad');
+        DB.tx(db => { Object.assign(db.wheel, { enabled: $('#w_on').checked, cost, start: S0, end: E0 }); db.wheel.audit.unshift({ at: now(), act: 'settings', by: App.me().name }); }); toast('تم الحفظ', 'ok'); this.render(true); };
+      $('#wpf').onsubmit = e => { e.preventDefault(); const v = { name: $('#p_name').value.trim(), type: $('#p_type').value, value: parseFloat($('#p_value').value) || 0, weight: parseFloat($('#p_weight').value), stock: parseInt($('#p_stock').value, 10) };
+        if (!v.name || !(v.weight >= 0) || !(v.stock >= 0)) return toast('عبّي الاسم والاحتمال والمخزون', 'bad');
+        DB.tx(db => { const ex = this.st.wEdit && db.wheel.prizes.find(p => p.id === this.st.wEdit); if (ex) Object.assign(ex, v); else db.wheel.prizes.push({ id: uid(), active: true, ...v }); db.wheel.audit.unshift({ at: now(), act: ex ? 'edit-prize' : 'add-prize', name: v.name, by: App.me().name }); });
+        this.st.wEdit = null; toast('تم حفظ الجائزة', 'ok'); this.render(true); };
+    };
+    const ed = this.st.wEdit && w.prizes.find(p => p.id === this.st.wEdit) || {};
+    const used = w.spins.reduce((a, x) => a + (x.cost || 0), 0), riders = new Set(w.spins.map(x => x.userId)).size;
+    return `<form id="wcf" class="card form"><b class="lime-t">الحملة</b><label class="chk"><input type="checkbox" id="w_on" ${w.enabled ? 'checked' : ''}> تشغيل دولاب الحظ</label>${fld('تكلفة المحاولة', 'w_cost', w.cost, 'PTS', 'number', '1')}<div class="two"><div>${fld('تاريخ البداية', 'w_start', d(w.start), '', 'date')}</div><div>${fld('تاريخ النهاية', 'w_end', d(w.end), '', 'date')}</div></div><p class="mute sm">الحالة الآن: ${Wheel.live(w) || '<span class="green-t">شغّال</span>'}</p><button class="btn lime">حفظ</button></form>
+    <div class="grid2"><div class="card st"><small>عدد مرات الدوران</small><b class="num">${w.spins.length}</b></div><div class="card st"><small>النقاط المستهلكة</small><b class="num lime-t">${used}</b></div><div class="card st"><small>المشاركين</small><b class="num">${riders}</b></div><div class="card st"><small>جوائز بانتظار التسليم</small><b class="num">${w.spins.filter(x => x.status === 'pending').length}</b></div></div>
+    <h3>الجوائز</h3>${w.prizes.map(p => `<div class="card li"><div><b>${esc(p.name)}</b> <span class="tag">${PRIZE_TYPES[p.type]?.[0] || p.type}</span><small class="mute num">الاحتمال ${(Wheel.chance(w, p) * 100).toFixed(1)}% (وزن ${p.weight}) • المخزون ${p.stock}${p.value ? ' • القيمة ' + p.value : ''}</small></div><div class="row gap"><button class="tog ${p.active ? 'on' : ''}" data-wp="tog" data-id="${p.id}" aria-label="إيقاف أو تشغيل الجائزة"></button><button class="icbtn" data-wp="edit" data-id="${p.id}" aria-label="تعديل">${ic('edit', 18)}</button><button class="icbtn red-t" data-wp="del" data-id="${p.id}" aria-label="حذف">${ic('trash', 18)}</button></div></div>`).join('')}
+    <form id="wpf" class="card form"><b>${ed.id ? 'تعديل جائزة' : 'إضافة جائزة'}</b><label for="p_name">الاسم</label><div class="inp"><input id="p_name" value="${esc(ed.name || '')}" required></div>
+      <label for="p_type">النوع</label><div class="inp"><select id="p_type">${Object.entries(PRIZE_TYPES).map(([k, [n, kind]]) => `<option value="${k}" ${ed.type === k ? 'selected' : ''}>${n} (${kind === 'physical' ? 'تسليم يدوي' : 'تلقائي'})</option>`).join('')}</select></div>
+      <div class="two"><div>${fld('القيمة (دينار/نقاط/% خصم)', 'p_value', ed.value ?? 0)}</div><div>${fld('وزن الاحتمال', 'p_weight', ed.weight ?? 10)}</div></div>${fld('المخزون المتوفر', 'p_stock', ed.stock ?? 10, '', 'number', '1')}
+      <small class="mute">الاحتمال = وزن الجائزة ÷ مجموع أوزان الجوائز المتاحة. الجائزة الموقوفة أو الخلصانة ما بتطلع.</small><button class="btn lime">حفظ الجائزة</button>${ed.id ? '<button type="button" class="btn ghost" data-wp="cancelEdit">إلغاء التعديل</button>' : ''}</form>
+    <h3>الفائزين</h3>${w.spins.slice(0, 60).map(x => { const u = U(x.userId); return `<div class="card li"><div><b>${esc(u?.name || '-')}</b> <span class="num mute sm">${esc(u?.phone || '')}</span><small class="mute">${esc(x.prizeName)} • ${arDate(x.at)}${x.code ? ' • ' + esc(x.code) : ''}</small></div>${x.status === 'pending' ? `<button class="chip ok" data-wd="${x.id}">تم التسليم</button>` : `<span class="pill ok">${x.status === 'auto' ? 'تلقائي' : 'تم التسليم'}</span>`}</div>`; }).join('') || '<p class="mute">لا يوجد فائزين بعد</p>'}
+    <details class="card"><summary><b>سجل التدقيق</b></summary>${w.audit.slice(0, 50).map(a => `<div class="li sm"><span>${esc(a.act)} ${a.name ? esc(a.name) : ''} ${a.userId ? esc(U(a.userId)?.name || '') : ''} ${a.pointsBefore != null ? `(${a.pointsBefore}←${a.pointsAfter})` : ''}</span><small class="mute num">${arDate(a.at)}</small></div>`).join('')}</details>`;
   },
   p_loyalty() {
     const s = S(), top = DB.data.users.filter(u => u.role === 'rider').sort((a, b) => (b.points || 0) - (a.points || 0)).slice(0, 10);
@@ -252,7 +321,7 @@ const Admin = {
   p_test() {
     const bots = DB.data.users.filter(u => u.bot);
     return `<div class="card"><b>محاكاة الطلبات</b><p class="mute sm">أنشئ طلب رحلة من راكب عشوائي ليتم توزيعه على الكباتن المتصلين. يتولى هذا التبويب تشغيل الرحلة حتى تنتهي.</p><div class="two"><button class="btn lime" data-test="trip">طلب بوجهة</button><button class="btn ghost" data-test="tripNo">طلب بدون وجهة</button></div></div>
-    <div class="card"><b>الكباتن الآليون</b><p class="mute sm">${bots.filter(isOnline).length} من ${bots.length} متصلين</p><div class="two"><button class="btn ghost" data-test="botsOn">تشغيل الكل</button><button class="btn ghost" data-test="botsOff">إيقاف الكل</button></div></div>
+    <div class="card"><b>الكباتن التجريبيون (وهميين)</b><p class="mute sm">${S().demoCaptains ? `<span class="red-t">● ظاهرين للركاب الآن</span> • ${bots.filter(isOnline).length} من ${bots.length} متصلين` : '<span class="green-t">● مخفيين</span>: الركاب بيشوفوا الكباتن الحقيقيين فقط (بمواقع GPS حقيقية)'}. شغّلهم بس للتجربة على جهاز واحد، وحركتهم محاكاة ومش حقيقية.</p><div class="two"><button class="btn ghost" data-test="botsOn">تشغيل الكل</button><button class="btn ghost" data-test="botsOff">إيقاف الكل</button></div></div>
     <div class="card"><b>الخرائط</b><p class="mute sm">${Maps.google ? '<span class="green-t">● Google Maps محملة</span>' : Maps.mode === 'osm' ? '<span class="green-t">● OpenStreetMap تعمل</span> (مسارات OSRM وبحث Photon وعناوين Nominatim)' : 'تعمل الخريطة البديلة المرسومة.'}</p></div>
     <div class="card"><b>البيانات</b><p class="mute sm">جميع البيانات محفوظة في هذا المتصفح (localStorage) ومشتركة بين التبويبات.</p><button class="btn red" data-test="reset">إعادة ضبط البيانات التجريبية</button></div>`;
   },
@@ -293,6 +362,13 @@ const Admin = {
     if ((b = g('[data-trip]'))) return this.tripSheet(b.dataset.trip);
     if (g('#sheetM')) return;
     const st = this.st;
+    if ((b = g('[data-wp]'))) { const id = b.dataset.id, a = b.dataset.wp;
+      if (a === 'cancelEdit') { st.wEdit = null; return this.render(true); }
+      if (a === 'edit') { st.wEdit = id; this.render(true); $('#wpf') && $('#wpf').scrollIntoView({ behavior: 'smooth' }); return; }
+      if (a === 'del' && !(await ask('حذف الجائزة؟', 'الجوائز اللي انربحت قبل بتضل بسجل الفائزين.', 'حذف', true))) return;
+      DB.tx(db => { const i = db.wheel.prizes.findIndex(p => p.id === id); if (i < 0) return; const p = db.wheel.prizes[i]; if (a === 'del') db.wheel.prizes.splice(i, 1); else p.active = !p.active; db.wheel.audit.unshift({ at: now(), act: a === 'del' ? 'delete-prize' : 'toggle-prize', name: p.name, by: App.me().name }); }); return this.render(true); }
+    if ((b = g('[data-wd]'))) { DB.tx(db => { const x = db.wheel.spins.find(y => y.id === b.dataset.wd); if (x) { x.status = 'delivered'; x.deliveredAt = now(); x.note = 'تم تسليم الجائزة'; notify(db, x.userId, 'تم تسليم جائزتك', x.prizeName); db.wheel.audit.unshift({ at: now(), act: 'deliver', name: x.prizeName, userId: x.userId, by: App.me().name }); } }); toast('تم تسجيل التسليم', 'ok'); return this.render(true); }
+    if ((b = g('[data-crange]'))) { st.cRange = b.dataset.crange; return this.render(true); }
     if ((b = g('[data-chart]'))) { st.chart = b.dataset.chart; return this.render(true); }
     if ((b = g('[data-range]')) && !b.dataset.logf) { st.range = b.dataset.range; return this.render(true); }
     if ((b = g('[data-trf]'))) { st.trF = b.dataset.trf; st.trP = 0; return this.render(true); }
@@ -329,7 +405,7 @@ const Admin = {
       DB.tx(db => db.trips.unshift({ id: uid(), riderId: r.id, captainId: null, ownerTab: App.tab, from, to, status: 'searching', pay: 'cash', est: { ...calcFare({ km: rt.km, from, rider: r }), km: rt.km, mins: rt.mins }, pin: String(1000 + Math.floor(Math.random() * 9000)), createdAt: now(), declined: [], chat: [], rated: true, seen: true }));
       toast(`تم إنشاء طلب من ${r.name}`, 'ok'); return this.show('live');
     }
-    if (k === 'botsOn' || k === 'botsOff') { DB.tx(db => db.users.filter(u => u.bot && u.status === 'active').forEach(u => { const on = k === 'botsOn'; if (u.online !== on) { u.online = on; u.sessions = u.sessions || []; if (on) u.sessions.push({ start: now(), end: null }); else { const s = u.sessions[u.sessions.length - 1]; if (s && !s.end) s.end = now(); } } })); toast('تم', 'ok'); return this.render(true); }
+    if (k === 'botsOn' || k === 'botsOff') { DB.tx(db => { db.settings.demoCaptains = k === 'botsOn'; }); DB.tx(db => db.users.filter(u => u.bot && u.status === 'active').forEach(u => { const on = k === 'botsOn'; if (u.online !== on) { u.online = on; u.sessions = u.sessions || []; if (on) u.sessions.push({ start: now(), end: null }); else { const s = u.sessions[u.sessions.length - 1]; if (s && !s.end) s.end = now(); } } })); toast('تم', 'ok'); return this.render(true); }
     if (k === 'reset' && await ask('إعادة ضبط البيانات؟', 'سيتم حذف كل البيانات وإعادة البيانات التجريبية. ستحتاج لتسجيل الدخول مجدداً.', 'إعادة الضبط', true)) { DB.reset(); App.logout(); }
   },
 };

@@ -24,5 +24,8 @@ const App = {
   if (Maps.mode === 'osm') await GStyle.load();
   App.route();
   window.addEventListener('storage', e => { if (e.key !== DB.key) return; DB.reload(); const u = App.me(); if (App.uid && (!u || u.status !== 'active')) { toast('تم تسجيل خروجك', 'bad'); return App.logout(); } App.mod && App.mod.refresh && App.mod.refresh(); Notify.check(); });
+  // انقطاع الإنترنت
+  const net = () => { let b = document.getElementById('netbar'); if (navigator.onLine) { if (b) b.remove(); return; } if (!b) { b = document.createElement('div'); b.id = 'netbar'; b.setAttribute('role', 'alert'); b.textContent = 'لا يوجد اتصال بالإنترنت. الخريطة والمسارات والبحث رح ترجع لما يرجع الاتصال.'; document.body.appendChild(b); } };
+  window.addEventListener('online', () => { net(); toast('رجع الاتصال بالإنترنت', 'ok'); }); window.addEventListener('offline', net); net();
   setInterval(() => { try { Engine.tick(); App.mod && App.mod.tick && App.mod.tick(); Notify.check(); } catch (err) { console.error(err); } }, 500);
 })();

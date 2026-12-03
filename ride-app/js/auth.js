@@ -4,8 +4,35 @@ const Auth = {
   mount(root) { this.root = root; this.render(); },
   go(screen, extra = {}) { Object.assign(this.st, { screen, err: '', errAct: '', step: 0 }, extra); this.render(); },
   lockKey: p => 'mishwar.lock.' + p,
+  /* أذونات تطبيق الكابتن عند أول تشغيل (تطبيق الكابتن فقط) */
+  permKey: 'qcar.perm.captain',
+  async permState() {
+    const q = async n => { try { return (await navigator.permissions.query({ name: n })).state; } catch (e) { return 'prompt'; } };
+    let notif = 'Notification' in window ? (Notification.permission === 'default' ? 'prompt' : Notification.permission) : 'unsupported';
+    if (window.Native && Native.on) { try { const p = await Capacitor.Plugins.LocalNotifications.checkPermissions(); notif = p.display; } catch (e) { } }
+    return { loc: navigator.geolocation ? await q('geolocation') : 'unsupported', notif };
+  },
+  async perms() {
+    const r = this.root, st = await this.permState(), ok = x => x === 'granted';
+    const row = (key, icon, title, why, state, btn) => `<div class="card prow ${ok(state) ? 'ok' : ''}"><span class="sq ${ok(state) ? 'lime' : ''}">${ic(ok(state) ? 'check' : icon, 22, 2.2)}</span><div><b>${title}</b><small class="mute">${why}</small>${state === 'denied' ? `<small class="red-t">مرفوض. فعّله من إعدادات الجوال ← التطبيقات ← QCAR كابتن ← الأذونات.</small>` : ''}</div>${ok(state) ? '' : `<button class="btn lime sm" data-p="${key}">${btn}</button>`}</div>`;
+    r.innerHTML = `<div class="auth"><div class="brandmark captain"><span class="q">Q</span><span class="w">CAR</span></div><p class="appsub captain">تطبيق الكباتن</p>
+      <h1>قبل ما نبلش</h1><p class="mute">حتى توصلك طلبات الرحلات ويشوفك الركاب، التطبيق بحتاج هالأذونات. بنطلب كل وحدة لحالها وبنشرح ليش.</p>
+      ${row('loc', 'pin', 'الموقع الجغرافي', 'لتحديد موقعك على الخريطة ووصول الطلبات القريبة منك.', st.loc, 'السماح بالموقع')}
+      ${row('notif', 'bell', 'الإشعارات', 'لاستقبال طلبات الرحلات الجديدة مع الرنّة، حتى والتطبيق بالخلفية.', st.notif, 'السماح بالإشعارات')}
+      <div class="card prow"><span class="sq">${ic('nav', 22)}</span><div><b>الموقع في الخلفية</b><small class="mute">بنطلبه بس لما تضغط «اضغط لتصبح نشطاً»، حتى يضل موقعك يتحدث أثناء الرحلة والشاشة مقفولة.</small></div></div>
+      <div class="card prow"><span class="sq">${ic('upload', 22)}</span><div><b>الكاميرا</b><small class="mute">بتنطلب بس وقت ما تصوّر الهوية أو أوراق السيارة بالتسجيل.</small></div></div>
+      <p class="mute sm">صوت الرنّة ما بحتاج إذن، بس تأكد إنه الجوال مش على الصامت.</p>
+      <button class="btn lime" data-p="done">متابعة</button><button class="lnk center-b" data-p="skip">لاحقاً</button></div>`;
+    $$('[data-p]', r).forEach(b => b.onclick = async () => {
+      const k = b.dataset.p;
+      if (k === 'loc') { b.disabled = true; navigator.geolocation.getCurrentPosition(() => { toast('تم السماح بالموقع', 'ok'); this.perms(); }, err => { toast(err.code === 1 ? 'تم رفض إذن الموقع' : 'تعذر تحديد الموقع الآن', 'bad'); this.perms(); }, { enableHighAccuracy: true, timeout: 15000 }); return; }
+      if (k === 'notif') { b.disabled = true; if (window.Native && Native.on) { await Native.askNotif(); } else if ('Notification' in window) { await Notification.requestPermission(); } else toast('جهازك لا يدعم الإشعارات من المتصفح', 'bad'); return this.perms(); }
+      LS.set(this.permKey, '1'); this.go('login');
+    });
+  },
   render() {
     const s = this.st, r = this.root;
+    if (APP === 'captain' && s.screen === 'login' && !LS.get(this.permKey)) return this.perms();
     const back = `<button class="icbtn back" data-a="login" aria-label="رجوع">${ic('chevL', 22)}</button>`;
     const err = s.err ? `<div class="alert bad">${esc(s.err)}${s.errAct ? `<div class="row gap wrap" style="margin-top:10px"><button class="btn sm lime" data-a="loginWith">تسجيل الدخول بهذا الرقم</button><button class="btn sm ghost" data-a="forgot">نسيت كلمة المرور</button></div>` : ''}</div>` : '';
     if (s.screen === 'login') {
@@ -28,7 +55,7 @@ const Auth = {
       <label for="pw">كلمة المرور *</label><div class="inp">${ic('lock', 18)}<input id="pw" type="password" dir="ltr" required minlength="6"></div>
       <label for="pw2">تأكيد كلمة المرور *</label><div class="inp">${ic('lock', 18)}<input id="pw2" type="password" dir="ltr" required></div>
       <p class="mute sm">كلمة المرور يجب أن تكون 6 أحرف على الأقل</p><button class="btn lime">متابعة</button></form></div>`;
-      $('#f').onsubmit = e => { e.preventDefault(); const reg = { name: $('#nm').value.trim(), phone: normPhone($('#ph').value), pass: $('#pw').value }; s.reg = reg; const er = this.check(reg, $('#pw2').value, 'rider'); if (er) return this.go('rider', { err: er, errAct: this._act }); this.otp(() => { DB.tx(db => { db.users = db.users.filter(u => !(u.phone === reg.phone && u.role === 'rider' && u.status === 'rejected')); db.users.push({ id: uid(), role: 'rider', name: reg.name, phone: reg.phone, pass: reg.pass, status: 'active', wallet: 0, points: 0, rating: 5, createdAt: now() }); }); toast('تم إنشاء حسابك بنجاح', 'ok'); this.login(reg.phone, reg.pass); }); };
+      $('#f').onsubmit = e => { e.preventDefault(); const reg = { name: $('#nm').value.trim(), phone: normPhone($('#ph').value), pass: $('#pw').value }; s.reg = reg; const er = this.check(reg, $('#pw2').value, 'rider'); if (er) return this.go('rider', { err: er, errAct: this._act }); this.otp(() => { DB.tx(db => { db.users = db.users.filter(u => !(u.phone === reg.phone && u.role === 'rider' && u.status === 'rejected')); const nid = uid(), w = db.settings.signupWallet ?? 10; db.users.push({ id: nid, role: 'rider', name: reg.name, phone: reg.phone, pass: reg.pass, status: 'active', wallet: w, walletOn: true, points: 0, rating: 5, createdAt: now() }); if (w > 0) addTx(db, nid, w, 'رصيد ترحيبي من QCAR'); }); toast('تم إنشاء حسابك بنجاح', 'ok'); this.login(reg.phone, reg.pass); }); };
     } else if (s.screen === 'captain') {
       const steps = ['البيانات', 'الصور', 'كلمة المرور'];
       const bar = `<div class="steps">${steps.map((n, i) => `<div class="stp ${i < s.step ? 'done' : i === s.step ? 'cur' : ''}"><i>${i < s.step ? ic('check', 18, 2.6) : i === 2 ? ic('key', 18) : i === 1 ? ic('upload', 18) : ic('user', 18)}</i><small>${n}</small></div>${i < 2 ? '<b class="ln"></b>' : ''}`).join('')}</div>`;

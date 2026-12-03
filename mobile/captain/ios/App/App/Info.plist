@@ -74,5 +74,9 @@
 	<array>
 		<string>location</string>
 	</array>
+	<key>NSCameraUsageDescription</key>
+	<string>لتصوير الهوية وأوراق السيارة عند التسجيل</string>
+	<key>NSPhotoLibraryUsageDescription</key>
+	<string>لاختيار صور الهوية وأوراق السيارة عند التسجيل</string>
 </dict>
 </plist>
