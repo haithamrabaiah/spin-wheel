@@ -90,7 +90,7 @@ const Engine = {
     const mins = trip.startAt ? Math.max(1, Math.round((t - trip.startAt) / 60000 * 6)) : etaMin(km);
     const promo = trip.promoId ? db.promos.find(p => p.id === trip.promoId) : null;
     const rider = db.users.find(u => u.id === trip.riderId), cap = db.users.find(u => u.id === trip.captainId);
-    const fare = calcFare({ km, mins: s.perMin ? mins : 0, from: trip.from, promo, rider });
+    const fare = calcFare({ km, mins: s.perMin ? mins : 0, from: trip.from, promo, rider, at: trip.startAt || trip.createdAt });
     trip.fare = fare; trip.km = r3(km); trip.status = 'completed'; trip.endAt = t; trip.leg = null; trip.rated = false;
     if (!trip.to) trip.to = { name: 'رحلة بدون وجهة • نقطة النزول', lat: end.lat, lng: end.lng, open: true };
     const comm = r3(fare.total * s.commission);

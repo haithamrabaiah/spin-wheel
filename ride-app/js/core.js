@@ -135,21 +135,24 @@ function promoFor(code, rider) {
   if (rider && (p.usedBy || []).includes(rider.id)) return { err: 'استخدمت هذا الكود من قبل' };
   return p;
 }
-function calcFare({ km = 0, mins = 0, from, promo, rider }) {
-  const s = S();
-  const base = s.baseFare, dist = km * s.perKm, time = mins * s.perMin;
+/* تعرفة نهارية وليلية (مثل تعرفة تطبيقات النقل الذكية بالأردن) */
+const isNight = (t = now(), s = S()) => { const h = new Date(t).getHours(), a = s.nightFrom ?? 22, b = s.nightTo ?? 6; return a > b ? (h >= a || h < b) : (h >= a && h < b); };
+function tariff(t = now()) { const s = S(), n = isNight(t, s); return { night: n, base: n ? (s.nightBase ?? s.baseFare) : s.baseFare, perKm: n ? (s.nightPerKm ?? s.perKm) : s.perKm, minFare: n ? (s.nightMinFare ?? s.minFare) : s.minFare }; }
+function calcFare({ km = 0, mins = 0, from, promo, rider, at }) {
+  const s = S(), tf = tariff(at);
+  const base = tf.base, dist = km * tf.perKm, time = mins * s.perMin;
   const sub = base + dist + time;
   const z = zoneAt(from), surge = z ? sub * (z.mult - 1) : 0;
-  const minAdj = Math.max(0, s.minFare - sub - surge);
+  const minAdj = Math.max(0, tf.minFare - sub - surge);
   const gross = sub + surge + minAdj;
   let discount = 0, code = null;
   if (promo && !promo.err) { discount = promo.type === 'percent' ? gross * promo.value / 100 : promo.value; code = promo.code; }
   else if (rider && s.welcomeDiscount > 0 && !DB.data.trips.some(t => t.riderId === rider.id && t.status === 'completed')) { discount = s.welcomeDiscount; code = 'خصم ترحيبي'; }
   discount = Math.min(discount, gross);
-  return { base: r3(base), dist: r3(dist), time: r3(time), surge: r3(surge), zone: z ? z.name : null, minAdj: r3(minAdj), discount: r3(discount), promo: code, cancelFee: 0, total: r3(gross - discount) };
+  return { night: tf.night, base: r3(base), dist: r3(dist), time: r3(time), surge: r3(surge), zone: z ? z.name : null, minAdj: r3(minAdj), discount: r3(discount), promo: code, cancelFee: 0, total: r3(gross - discount) };
 }
 function fareRows(f, cancelled) {
-  const rows = [['الأجرة الأساسية', JOD(f.base)], ['أجرة المسافة', JOD(f.dist)]];
+  const rows = [[`الأجرة الأساسية${f.night ? ' (تعرفة ليلية)' : ''}`, JOD(f.base)], ['أجرة المسافة', JOD(f.dist)]];
   if (f.time > 0) rows.push(['أجرة الوقت', JOD(f.time)]);
   if (f.surge > 0) rows.push([`رسوم الازدحام (${esc(f.zone || '')})`, '+' + JOD(f.surge)]);
   if (f.minAdj > 0) rows.push(['تعديل الحد الأدنى', '+' + JOD(f.minAdj)]);
@@ -219,7 +222,7 @@ function readImage(file, max = 360) {
 /* ---------- البيانات التجريبية ---------- */
 function seed() {
   const t = now();
-  const settings = { baseFare: 0.37, perKm: 0.28, perMin: 0, minFare: 1.0, commission: 0.07, radiusKm: 4, captainCancelFee: 0.5, riderCancelFee: 1.0, welcomeDiscount: 0.5, topupLimit: 5, maxWallet: 200, minCaptainBalance: -3, pointsPerJod: 10, pointValue: 0.01, minRedeem: 100, otpBalance: null, mapsKey: '', serviceName: 'ستاندرد' };
+  const settings = { baseFare: 0.468, perKm: 0.336, nightBase: 0.48, nightPerKm: 0.396, nightFrom: 22, nightTo: 6, perMin: 0, minFare: 1.0, nightMinFare: 1.0, commission: 0.07, radiusKm: 4, captainCancelFee: 0.5, riderCancelFee: 1.0, welcomeDiscount: 0.5, topupLimit: 5, maxWallet: 200, minCaptainBalance: -3, pointsPerJod: 10, pointValue: 0.01, minRedeem: 100, otpBalance: null, mapsKey: '', serviceName: 'ستاندرد' };
   const users = [
     { id: 'adm1', role: 'admin', name: 'المدير العام', phone: '0790000000', pass: '123456', status: 'active', perms: 'all', createdAt: t - 40 * DAY },
     { id: 'r1', role: 'rider', name: 'عبدالله', phone: '0791111111', pass: '123456', status: 'active', wallet: 4.5, points: 120, rating: 4.9, createdAt: t - 20 * DAY },
