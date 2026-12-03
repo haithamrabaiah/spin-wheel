@@ -4,40 +4,30 @@
 import os, re, json, wave, glob
 import numpy as np
 from PIL import Image, ImageDraw, ImageFont
+import brand  # شعار QCAR الرسمي
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 FONT = '/usr/share/fonts/opentype/inter/Inter-ExtraBold.otf'
 LIME, BLACK, WHITE = (228, 255, 26), (0, 0, 0), (255, 255, 255)
 APPS = {
-    'rider':   {'name': 'QCAR',       'bg': LIME,  'fg': BLACK, 'label': 'CAR'},
-    'captain': {'name': 'QCAR كابتن', 'bg': BLACK, 'fg': LIME,  'label': 'CAPTAIN'},
+    'rider':   {'name': 'QCAR',       'bg': brand.LOGO_LIME, 'fg': brand.INK, 'label': ''},
+    'captain': {'name': 'QCAR كابتن', 'bg': brand.INK, 'fg': brand.LOGO_LIME, 'label': ''},
 }
 
 def font(sz): return ImageFont.truetype(FONT, int(sz))
 
-def q_icon(size, bg, fg, label, scale=1.0, transparent=False, round_=False):
-    im = Image.new('RGBA', (size, size), (0, 0, 0, 0) if transparent else bg + (255,))
-    if round_:
-        m = Image.new('L', (size, size), 0); ImageDraw.Draw(m).ellipse([0, 0, size - 1, size - 1], fill=255)
-        im = Image.new('RGBA', (size, size), (0, 0, 0, 0)); im.paste(bg + (255,), (0, 0), m)
-    d = ImageDraw.Draw(im); f = font(size * .6 * scale)
-    bb = d.textbbox((0, 0), 'Q', font=f); w, h = bb[2] - bb[0], bb[3] - bb[1]
-    d.text(((size - w) / 2 - bb[0], (size - h) / 2 - bb[1] - size * .04 * scale), 'Q', font=f, fill=fg)
-    if label:
-        f2 = font(size * .12 * scale); bb = d.textbbox((0, 0), label, font=f2)
-        d.text(((size - (bb[2] - bb[0])) / 2 - bb[0], size / 2 + size * .27 * scale), label, font=f2, fill=fg)
-    return im
+def q_icon(size, bg, fg, label='', scale=1.0, transparent=False, round_=False):
+    """أيقونة من شعار QCAR الرسمي (brand.py)."""
+    return brand.compose(size, bg, fg, scale=scale, transparent=transparent, round_=round_)
 
 def splash(w, h, cfg):
-    im = Image.new('RGB', (w, h), BLACK); s = min(w, h) * .32
-    ic = q_icon(int(s), cfg['bg'], cfg['fg'], cfg['label']).convert('RGB')
-    m = Image.new('L', ic.size, 0); ImageDraw.Draw(m).rounded_rectangle([0, 0, ic.size[0] - 1, ic.size[1] - 1], radius=int(s * .22), fill=255)
-    im.paste(ic, ((w - ic.size[0]) // 2, (h - ic.size[1]) // 2), m); return im
+    im = Image.new('RGB', (w, h), (0, 0, 0)); s = int(min(w, h) * .34)
+    ic = brand.compose(s, cfg['bg'], cfg['fg']).convert('RGB')
+    m = Image.new('L', (s, s), 0); ImageDraw.Draw(m).rounded_rectangle([0, 0, s - 1, s - 1], radius=int(s * .22), fill=255)
+    im.paste(ic, ((w - s) // 2, (h - s) // 2), m); return im
 
-def stat_icon(size):  # أيقونة الإشعار الصغيرة: أبيض على شفاف
-    im = Image.new('RGBA', (size, size), (0, 0, 0, 0)); d = ImageDraw.Draw(im); f = font(size * .95)
-    bb = d.textbbox((0, 0), 'Q', font=f); d.text(((size - (bb[2] - bb[0])) / 2 - bb[0], (size - (bb[3] - bb[1])) / 2 - bb[1] - size * .05), 'Q', font=f, fill=WHITE + (255,))
-    return im
+def stat_icon(size):  # أيقونة الإشعار الصغيرة: علامة الشعار بيضاء على شفاف
+    return brand.compose(size, (0, 0, 0), (255, 255, 255), scale=1.15, transparent=True)
 
 # ---------- الأصوات ----------
 SR = 44100
@@ -71,7 +61,7 @@ for app, cfg in APPS.items():
         for d, (L, F, S) in {'mdpi': (48, 108, 24), 'hdpi': (72, 162, 36), 'xhdpi': (96, 216, 48), 'xxhdpi': (144, 324, 72), 'xxxhdpi': (192, 432, 96)}.items():
             q_icon(L, cfg['bg'], cfg['fg'], cfg['label']).save(f'{res}/mipmap-{d}/ic_launcher.png')
             q_icon(L, cfg['bg'], cfg['fg'], cfg['label'], round_=True).save(f'{res}/mipmap-{d}/ic_launcher_round.png')
-            q_icon(F, cfg['bg'], cfg['fg'], cfg['label'], scale=.62, transparent=True).save(f'{res}/mipmap-{d}/ic_launcher_foreground.png')
+            q_icon(F, cfg['bg'], cfg['fg'], cfg['label'], scale=.6, transparent=True).save(f'{res}/mipmap-{d}/ic_launcher_foreground.png')
             os.makedirs(f'{res}/drawable-{d}', exist_ok=True); stat_icon(S).save(f'{res}/drawable-{d}/ic_stat_q.png')
         write(f'{res}/values/ic_launcher_background.xml', f'<?xml version="1.0" encoding="utf-8"?>\n<resources>\n    <color name="ic_launcher_background">#{"%02X%02X%02X" % cfg["bg"]}</color>\n</resources>\n')
         for p in glob.glob(f'{res}/drawable*/splash.png'):

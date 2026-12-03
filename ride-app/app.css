@@ -460,3 +460,8 @@ body[data-app=captain] .nb-ic{background:#000;color:var(--lime);border:1px solid
 
 .wtog b{font-size:17px;font-weight:600}
 .wallet.rw>b.num{font-size:40px}
+
+/* ---------- شعار QCAR ---------- */
+.brandlogo{width:96px;height:96px;border-radius:24px;align-self:center;margin:8px auto 2px;box-shadow:0 10px 30px rgba(225,243,9,.15)}
+img.nb-ic{width:22px;height:22px;border-radius:6px;display:block;border:0}
+.admlogo{width:30px;height:30px;border-radius:8px}

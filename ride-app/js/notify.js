@@ -50,7 +50,7 @@ const Notify = {
   show(e) {
     let bar = $('#nbar'); if (!bar) { bar = document.createElement('div'); bar.id = 'nbar'; document.body.appendChild(bar); }
     const el = document.createElement('div'); el.className = 'nb ' + e.kind; el.setAttribute('role', 'alert');
-    el.innerHTML = `<div class="nb-h"><i class="nb-ic">Q</i><b>${APP_NAME}</b><small>الآن</small></div><b class="nb-t">${esc(e.title)}</b><p>${esc(e.body)}</p>`;
+    el.innerHTML = `<div class="nb-h"><img class="nb-ic" src="icons/${APP === 'captain' ? 'captain' : APP === 'admin' ? 'admin' : 'rider'}-192.png" alt=""><b>${APP_NAME}</b><small>الآن</small></div><b class="nb-t">${esc(e.title)}</b><p>${esc(e.body)}</p>`;
     el.onclick = () => { this.open(e); this.hide(el); };
     let y0 = null; el.addEventListener('pointerdown', ev => { y0 = ev.clientY; }); el.addEventListener('pointerup', ev => { if (y0 != null && y0 - ev.clientY > 25) { ev.stopPropagation(); this.hide(el); } y0 = null; });
     bar.prepend(el); while (bar.children.length > 3) bar.lastChild.remove();

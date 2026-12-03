@@ -15,7 +15,7 @@ const Auth = {
   async perms() {
     const r = this.root, st = await this.permState(), ok = x => x === 'granted';
     const row = (key, icon, title, why, state, btn) => `<div class="card prow ${ok(state) ? 'ok' : ''}"><span class="sq ${ok(state) ? 'lime' : ''}">${ic(ok(state) ? 'check' : icon, 22, 2.2)}</span><div><b>${title}</b><small class="mute">${why}</small>${state === 'denied' ? `<small class="red-t">مرفوض. فعّله من إعدادات الجوال ← التطبيقات ← QCAR كابتن ← الأذونات.</small>` : ''}</div>${ok(state) ? '' : `<button class="btn lime sm" data-p="${key}">${btn}</button>`}</div>`;
-    r.innerHTML = `<div class="auth"><div class="brandmark captain"><span class="q">Q</span><span class="w">CAR</span></div><p class="appsub captain">تطبيق الكباتن</p>
+    r.innerHTML = `<div class="auth"><img class="brandlogo" src="icons/captain-512.png" alt="QCAR"><p class="appsub captain">تطبيق الكباتن</p>
       <h1>قبل ما نبلش</h1><p class="mute">حتى توصلك طلبات الرحلات ويشوفك الركاب، التطبيق بحتاج هالأذونات. بنطلب كل وحدة لحالها وبنشرح ليش.</p>
       ${row('loc', 'pin', 'الموقع الجغرافي', 'لتحديد موقعك على الخريطة ووصول الطلبات القريبة منك.', st.loc, 'السماح بالموقع')}
       ${row('notif', 'bell', 'الإشعارات', 'لاستقبال طلبات الرحلات الجديدة مع الرنّة، حتى والتطبيق بالخلفية.', st.notif, 'السماح بالإشعارات')}
@@ -37,7 +37,7 @@ const Auth = {
     const err = s.err ? `<div class="alert bad">${esc(s.err)}${s.errAct ? `<div class="row gap wrap" style="margin-top:10px"><button class="btn sm lime" data-a="loginWith">تسجيل الدخول بهذا الرقم</button><button class="btn sm ghost" data-a="forgot">نسيت كلمة المرور</button></div>` : ''}</div>` : '';
     if (s.screen === 'login') {
       const sub = { rider: 'تطبيق الركاب', captain: 'تطبيق الكباتن', admin: 'لوحة الإدارة' }[APP] || '';
-      r.innerHTML = `<div class="auth"><div class="brandmark ${APP}"><span class="q">Q</span><span class="w">CAR</span></div>${sub ? `<p class="appsub ${APP}">${sub}</p>` : ''}<h1>مرحبًا بعودتك</h1><p class="mute">سجّل الدخول برقم هاتفك وكلمة المرور</p>${err}
+      r.innerHTML = `<div class="auth"><img class="brandlogo" src="icons/${APP === 'captain' ? 'captain' : APP === 'admin' ? 'admin' : 'rider'}-512.png" alt="QCAR">${sub ? `<p class="appsub ${APP}">${sub}</p>` : ''}<h1>مرحبًا بعودتك</h1><p class="mute">سجّل الدخول برقم هاتفك وكلمة المرور</p>${err}
       <form id="f" class="form"><label for="ph">رقم الهاتف</label><div class="inp">${ic('phone', 18)}<input id="ph" type="tel" inputmode="tel" dir="ltr" placeholder="07XXXXXXXX" value="${esc(s.reg.phone || '')}" autocomplete="tel" required></div>
       <div class="row between"><label for="pw">كلمة المرور</label><button type="button" class="lnk" data-a="forgot">نسيت كلمة المرور؟</button></div>
       <div class="inp">${ic('lock', 18)}<input id="pw" type="password" dir="ltr" placeholder="••••••" autocomplete="current-password" required></div>

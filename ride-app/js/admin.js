@@ -14,7 +14,7 @@ const Admin = {
   can(p) { const me = App.me(); return me.perms === 'all' || (me.perms || []).includes(p); },
   mount(root) {
     this.root = root; const first = PAGES.find(p => this.can(p[0])); if (!this.can(this.st.page)) this.st.page = first ? first[0] : 'stats';
-    root.innerHTML = `<div class="adm"><aside class="drawer" id="drawer"><div class="dh"><b class="brand">QCAR <span class="lime-t">Admin</span></b><button class="icbtn" data-a="closeMenu" aria-label="إغلاق">${ic('x', 24)}</button></div><nav id="nav"></nav><button class="navi out" data-a="logout">${ic('logout', 22)}<span>خروج</span></button></aside><div class="dbg" id="dbg" data-a="closeMenu"></div>
+    root.innerHTML = `<div class="adm"><aside class="drawer" id="drawer"><div class="dh"><b class="brand row gap"><img src="icons/admin-192.png" alt="" class="admlogo"> QCAR <span class="lime-t">Admin</span></b><button class="icbtn" data-a="closeMenu" aria-label="إغلاق">${ic('x', 24)}</button></div><nav id="nav"></nav><button class="navi out" data-a="logout">${ic('logout', 22)}<span>خروج</span></button></aside><div class="dbg" id="dbg" data-a="closeMenu"></div>
       <main class="amain"><header class="ahead"><button class="icbtn" data-a="menu" aria-label="القائمة">${ic('menu', 26)}</button><h1 id="ptitle"></h1><span class="livei num" id="livei"></span></header><div class="acont" id="acont"></div></main></div>`;
     root.onclick = e => this.click(e);
     this.show(this.st.page);

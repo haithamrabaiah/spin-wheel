@@ -23,8 +23,7 @@
 html,body{margin:0;min-height:100%}
 body{background:var(--bg);color:#fff;font:16px/1.55 'IBM Plex Sans Arabic',system-ui,sans-serif;padding:calc(36px + env(safe-area-inset-top,0px)) max(5vw,16px,env(safe-area-inset-right,0px)) 48px max(5vw,16px,env(safe-area-inset-left,0px))}
 .wrap{max-width:920px;margin:0 auto;display:grid;gap:22px}
-.logo{display:flex;align-items:baseline;gap:2px;font-weight:700;font-size:clamp(44px,9vw,72px);letter-spacing:-.02em;direction:ltr;justify-content:center;line-height:1}
-.logo b{color:var(--lime)}
+.logo{width:clamp(110px,22vw,150px);height:auto;border-radius:28px;justify-self:center;box-shadow:0 10px 30px rgba(225,243,9,.18)}
 h1{font-size:clamp(22px,4vw,30px);margin:0;text-align:center;font-weight:600}
 p.sub{margin:-10px 0 0;text-align:center;color:var(--mute)}
 .apps{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px}
@@ -47,7 +46,7 @@ p.sub{margin:-10px 0 0;text-align:center;color:var(--mute)}
 </head>
 <body>
 <div class="wrap">
-  <div class="logo"><b>Q</b>CAR</div>
+  <img class="logo" src="icons/qcar-logo.png" alt="QCAR">
   <h1>اختر التطبيق</h1>
   <p class="sub">تطبيقين منفصلين: واحد للركاب وواحد للكباتن. ثبّت اللي بدك إياه على جوالك.</p>
   <div class="apps">
