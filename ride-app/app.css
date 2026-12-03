@@ -408,11 +408,11 @@ body[data-app=captain] .nb-ic{background:#000;color:var(--lime);border:1px solid
 .card.ex{display:grid;gap:8px}
 
 /* ---------- الكابتن: النطاق، نشط، الطلب ---------- */
-.radbox{position:absolute;left:14px;z-index:4;display:flex;align-items:center;gap:6px;background:#111;border:1px solid #333;border-radius:18px;padding:5px;box-shadow:0 6px 18px #0008}
-.radbox button{width:40px;height:40px;border-radius:12px;background:#222;color:var(--lime);font:700 22px/1 var(--f)}
-.radbox span{display:grid;justify-items:center;min-width:78px;line-height:1.2}
-.radbox small{font-size:11px;color:var(--mute)}
-.radbox b{font-size:17px;color:#fff}
+.radbox{position:absolute;left:12px;z-index:4;display:flex;align-items:center;gap:2px;background:#111;border:1px solid #333;border-radius:12px;padding:3px;box-shadow:0 4px 12px #0007}
+.radbox button{width:28px;height:28px;border-radius:8px;background:#222;color:var(--lime);font:700 18px/1 var(--f)}
+.radbox span{display:grid;justify-items:center;min-width:44px;line-height:1}
+.radbox small{display:none}
+.radbox b{font-size:13px;color:#fff;white-space:nowrap}
 .activebtn{position:relative;animation:actpulse 1.4s ease-in-out infinite}
 .activebtn .pulse-dot{width:12px;height:12px;border-radius:50%;background:#000;box-shadow:0 0 0 0 rgba(0,0,0,.5);animation:dotpulse 1.4s infinite}
 @keyframes actpulse{0%,100%{box-shadow:0 0 0 0 rgba(228,255,26,.55)}50%{box-shadow:0 0 0 12px rgba(228,255,26,0)}}
