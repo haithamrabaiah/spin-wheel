@@ -5,7 +5,7 @@ const Captain = {
     this.root = root; this.st.tab = 'home'; this.st.sig = '';
     const me = App.me(); if (!me.loc) DB.tx(db => { db.users.find(u => u.id === me.id).loc = jitter(C0, 1); });
     root.innerHTML = `<div class="shell"><div class="mapbox" id="mapEl"></div>
-      <div class="topov"><button class="icbtn fab" data-a="locate" aria-label="موقعي">${ic('crosshair', 22)}</button><button class="onl" id="onl" data-a="toggle"></button><button class="icbtn fab" data-a="notifs" aria-label="الإشعارات">${ic('bell', 22)}<i class="badge" id="nb" hidden></i></button></div>
+      <div class="topov"><button class="icbtn fab" data-a="locate" aria-label="موقعي">${ic('crosshair', 22)}</button><span></span><button class="icbtn fab" data-a="notifs" aria-label="الإشعارات">${ic('bell', 22)}<i class="badge" id="nb" hidden></i></button></div>
       <div class="radbox" id="radbox"><button data-a="radMinus" aria-label="تقليل النطاق">−</button><span><small>نطاق الطلبات</small><b class="num" id="radv"></b></span><button data-a="radPlus" aria-label="زيادة النطاق">+</button></div>
       <div class="panel" id="panel"></div><div class="page" id="page" hidden></div>
       <nav class="tabbar">${[['home', 'home', 'الرئيسية'], ['trips', 'history', 'رحلاتي'], ['wallet', 'wallet', 'المحفظة'], ['settings', 'settings', 'الإعدادات']].map(([k, i, n]) => `<button data-tab="${k}" class="${k === 'home' ? 'on' : ''}">${ic(i, 24)}<span>${n}</span></button>`).join('')}</nav></div>`;
@@ -34,7 +34,7 @@ const Captain = {
     if (!o) Notify.stopRing();
     const unread = DB.data.notifs.filter(n => (n.target === 'all' || n.target === 'captains' || n.target === me.id) && n.at > (me.notifSeen || 0)).length;
     const nb = $('#nb'); if (nb) { nb.hidden = !unread; nb.textContent = unread; }
-    const onl = $('#onl'); onl.className = 'onl ' + (me.online ? 'on' : ''); onl.innerHTML = `<i></i>${me.online ? 'نشط' : 'غير نشط'}`;
+    const onl = $('#onl'); if (onl) onl.className = 'onl ' + (me.online ? 'on' : ''); if (onl) onl.innerHTML = `<i></i>${me.online ? 'نشط' : 'غير نشط'}`;
     this.drawMap(t, o, me);
     const rb = $('#radbox'); if (rb) { rb.hidden = this.st.tab !== 'home' || !!o || !!(t && ACTIVE.includes(t.status)); $('#radv').textContent = this.radius(me).toFixed(1) + ' كم'; rb.style.bottom = (($('#panel')?.offsetHeight || 300) + 12) + 'px'; }
     const sig = [st.tab, t?.id, t?.status, o?.id, me.online, me.wallet, DB.data.trips.length].join('|');
@@ -53,7 +53,7 @@ const Captain = {
       </div>`;
     } else if (t) P.innerHTML = this.tripPanel(t, me);
     else if (!me.online) P.innerHTML = `<div class="ph"><h2 class="ttl">أنت غير متصل</h2><p class="mute">اتصل لتبدأ باستقبال طلبات الركاب القريبين منك.</p>${statRow}${(me.wallet || 0) < S().minCaptainBalance ? `<div class="alert bad">رصيد محفظتك ${JOD(me.wallet)} أقل من الحد المسموح. اشحن المحفظة لاستقبال الطلبات.</div>` : ''}<button class="btn ghost big" data-a="toggle">${ic('power', 20)} اضغط لتصبح نشطاً</button></div>`;
-    else P.innerHTML = `<div class="ph"><button class="btn lime big activebtn" data-a="toggle" aria-label="أنت الآن نشط، اضغط لإيقاف الاستقبال"><span class="pulse-dot"></span> أنت الآن نشط</button><p class="mute sm center">بانتظار الطلبات ضمن <b class="num lime-t">${this.radius(me)} كم</b> حولك • اضغط الزر لإيقاف الاستقبال</p>${statRow}</div>`;
+    else P.innerHTML = `<div class="ph"><button class="btn lime big activebtn" data-a="toggle" aria-label="أنت الآن نشط، اضغط لإيقاف الاستقبال"><span class="pulse-dot"></span> أنت الآن نشط</button><p class="mute sm center">بانتظار الطلبات ضمن <b class="num lime-t">${this.radius(me)} كم</b> حولك</p>${statRow}</div>`;
     const sw = $('#swipe'); if (sw) swipe(sw, sw.dataset.label, () => this.advance(t));
     this.live(t, o, me);
   },
