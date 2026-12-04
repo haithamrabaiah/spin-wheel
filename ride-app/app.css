@@ -465,3 +465,23 @@ body[data-app=captain] .nb-ic{background:#000;color:var(--lime);border:1px solid
 .brandlogo{width:96px;height:96px;border-radius:24px;align-self:center;margin:8px auto 2px;box-shadow:0 10px 30px rgba(225,243,9,.15)}
 img.nb-ic{width:22px;height:22px;border-radius:6px;display:block;border:0}
 .admlogo{width:30px;height:30px;border-radius:8px}
+/* الإعدادات: مجموعات + دعوة + دعم */
+.mgh{margin:18px 4px 8px;font-size:13px;font-weight:600;color:var(--mute)}
+.menu button span small{display:block;font-size:12px;margin-top:2px}
+.menu.mtop{margin-top:18px}
+.invb{display:flex;align-items:center;gap:14px;width:100%;text-align:right;margin-top:14px;background:linear-gradient(135deg,rgba(228,255,26,.16),rgba(228,255,26,.04));border-color:rgba(228,255,26,.45)}
+.invb>svg:first-child{color:var(--lime);flex:none}.invb span{flex:1;display:grid}.invb small{color:var(--mute);font-size:13px}
+.invite h2{margin:10px 0 4px}.invite .two{margin:14px 0}
+.refc{border:1.5px dashed var(--lime);border-radius:18px;padding:14px;display:grid;gap:4px;justify-items:center;margin-top:12px}
+.refc b{font-size:30px;letter-spacing:4px;color:var(--lime)}
+.schat{display:flex;flex-direction:column;gap:8px;max-height:46vh;overflow:auto;padding:4px 0 12px}
+.bub{max-width:82%;padding:10px 14px;border-radius:18px;background:var(--s2,#222)}
+.bub p{margin:2px 0}.bub small{color:var(--mute);font-size:11px;display:flex;gap:4px;align-items:center}
+.bub.me{align-self:flex-start;background:var(--lime);color:#000;border-bottom-right-radius:6px}.bub.me small{color:#0009}
+.bub.them{align-self:flex-end;border-bottom-left-radius:6px}.bub.them b{font-size:12px;color:var(--lime)}
+.bub.wait{align-self:flex-end;background:none;padding:0 6px}
+.faq{display:grid;gap:8px;margin-bottom:12px}.faq summary{cursor:pointer;list-style:none}.faq p{margin:8px 0 0;color:var(--mute)}
+.doct ol{padding-inline-start:20px;display:grid;gap:8px;margin:0}.doct p{margin:0 0 10px}
+.alert.bad ul{margin:8px 0 0;padding-inline-start:18px;display:grid;gap:4px;font-size:14px}
+.page>*{flex-shrink:0}.page .mgh{margin:8px 4px -4px}
+.card.row{display:flex}

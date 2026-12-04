@@ -158,7 +158,11 @@ const Rider = {
       P.innerHTML = `<h1 class="pt">الإعدادات</h1>
       <div class="card row gap"><div class="av lg">${esc(me.name[0])}</div><div class="grow"><b>${esc(me.name)}</b><div class="num mute">${esc(me.phone)}</div></div><button class="icbtn" data-a="editName" aria-label="تعديل">${ic('edit', 20)}</button></div>
       <div class="two"><button class="card st" data-a="openWallet"><small>رصيد المحفظة</small><b class="num ${me.wallet < 0 ? 'red-t' : ''}">${JOD(me.wallet || 0)}</b><span class="lnk">فتح المحفظة</span></button><div class="card st"><small>نقاط الولاء</small><b class="num lime-t">${me.points || 0}</b><button class="lnk" data-a="redeem" ${canRedeem ? '' : 'disabled'}>${canRedeem ? 'استبدال بـ ' + JOD(me.points * s.pointValue) : `تحتاج ${s.minRedeem} نقطة للاستبدال`}</button></div></div>
-      <div class="menu">${[['myTrips', 'history', 'رحلاتي'], ['openWheel', 'gift', 'دولاب الحظ'], ['myPrizes', 'star', 'جوائزي'], ['notifOn', 'bell', 'تفعيل إشعارات الجهاز'], ['mktToggle', 'gift', me.mktOptIn === false ? 'تشغيل إشعارات العروض' : 'إيقاف إشعارات العروض'], ['notifs', 'inbox', 'الإشعارات'], ['support', 'inbox', 'تواصل مع الدعم'], ['pass', 'key', 'تغيير كلمة المرور']].map(([a, i, n]) => `<button data-a="${a}">${ic(i, 20)}<span>${n}</span>${ic('chevL', 18)}</button>`).join('')}<button data-a="logout" class="red-t">${ic('logout', 20)}<span>تسجيل الخروج</span></button></div>`;
+      <button class="card invb" data-a="invite">${ic('gift', 26)}<span><b>ادعُ صديق واكسب ${S().referPts ?? 200} نقطة</b><small>شارك كود الدعوة تبعك</small></span>${ic('chevL', 18)}</button>
+      ${menuGroup('رحلاتي ومكافآتي', [['myTrips', 'history', 'رحلاتي'], ['openWheel', 'gift', 'دولاب الحظ'], ['myPrizes', 'star', 'جوائزي']])}
+      ${menuGroup('الحساب', [['editName', 'edit', 'تعديل الاسم'], ['pass', 'key', 'تغيير كلمة المرور'], ['invite', 'users', 'دعوة صديق']])}
+      ${menuGroup('الإشعارات', [['notifs', 'inbox', 'الإشعارات'], ['notifOn', 'bell', 'تفعيل إشعارات الجهاز'], ['mktToggle', 'gift', me.mktOptIn === false ? 'تشغيل إشعارات العروض' : 'إيقاف إشعارات العروض']])}
+      ${helpGroups()}${dangerGroup()}`;
     }
   },
   async click(e) {
@@ -201,7 +205,8 @@ const Rider = {
       notifOn: () => Notify.enable(),
       logout: () => App.logout(),
     };
-    A[a] && A[a]();
+    if (A[a]) return A[a]();
+    sharedSettings[a] && sharedSettings[a](me);
   },
   async spin() {
     if (this.spinning) return; const me = App.me(); this.spinning = true;
@@ -232,9 +237,13 @@ function topupForm(me) {
   $('#tf').onsubmit = e => { e.preventDefault(); const a = +$('#ta').value; if (a <= 0 || a > S().topupLimit) return toast('المبلغ خارج الحد المسموح', 'bad'); if ((me.wallet || 0) + a > S().maxWallet) return toast('سيتجاوز الرصيد الحد الأقصى للمحفظة', 'bad'); DB.tx(db => db.topups.unshift({ id: uid(), userId: me.id, amount: a, method: $('#tm').value, ref: $('#tr').value.trim(), at: now(), status: 'pending' })); s.close(); toast('تم إرسال طلب الشحن للإدارة', 'ok'); };
 }
 function supportForm(me) {
-  const mine = DB.data.inbox.filter(m => m.userId === me.id);
-  const s = sheet(`${mine.map(m => `<div class="card nt"><p>${esc(m.text)}</p><small class="mute">${ago(m.at)}</small>${m.reply ? `<div class="reply"><b>الدعم:</b> ${esc(m.reply)}</div>` : ''}</div>`).join('')}<form id="sf" class="form"><label for="st">رسالتك</label><textarea id="st" required rows="4"></textarea><button class="btn lime">إرسال</button></form>`, { title: 'تواصل مع الدعم' });
-  $('#sf').onsubmit = e => { e.preventDefault(); DB.tx(db => db.inbox.unshift({ id: uid(), userId: me.id, text: $('#st').value.trim(), at: now(), read: false })); s.close(); toast('تم إرسال رسالتك للدعم', 'ok'); };
+  const mine = DB.data.inbox.filter(m => m.userId === me.id).slice().reverse();
+  const s = sheet(`<div class="schat">${mine.map(m => `<div class="bub me"><p>${esc(m.text)}</p><small>${ago(m.at)}</small></div>${m.reply ? `<div class="bub them"><b>دعم QCAR</b><p>${esc(m.reply)}</p></div>` : `<div class="bub wait"><small>${ic('clock', 14)} بانتظار رد الدعم</small></div>`}`).join('') || `<p class="mute center">اكتبلنا مشكلتك أو سؤالك، وفريق الدعم بيرد عليك هون وبيوصلك إشعار.</p>`}</div>
+    <form id="sf" class="form"><div class="inp"><textarea id="st" required rows="3" placeholder="اكتب رسالتك…"></textarea></div><button class="btn lime">${ic('send', 18)} إرسال</button></form>
+    <button class="btn ghost" data-x="wa">${ic('wa', 18)} أو راسلنا على واتساب <span class="num" dir="ltr">${esc(S().whatsapp || WA_DEFAULT)}</span></button>`, { title: 'تواصل مع الدعم' });
+  const c = $('.schat'); if (c) c.scrollTop = c.scrollHeight;
+  $('[data-x="wa"]').onclick = () => sharedSettings.whatsapp(me);
+  $('#sf').onsubmit = e => { e.preventDefault(); const txt = $('#st').value.trim(); if (!txt) return; DB.tx(db => db.inbox.unshift({ id: uid(), userId: me.id, text: txt, at: now(), read: false })); s.close(); toast('تم إرسال رسالتك للدعم، وبيوصلك إشعار لما نرد', 'ok'); };
 }
 function passForm(me) {
   const s = sheet(`<form id="pf" class="form"><label for="p0">كلمة المرور الحالية</label><div class="inp"><input id="p0" type="password" dir="ltr" required></div><label for="p1">كلمة المرور الجديدة</label><div class="inp"><input id="p1" type="password" dir="ltr" minlength="6" required></div><button class="btn lime">حفظ</button></form>`, { title: 'تغيير كلمة المرور' });
@@ -243,4 +252,76 @@ function passForm(me) {
 function nameForm(me) {
   const s = sheet(`<form id="nf" class="form"><label for="n0">الاسم</label><div class="inp"><input id="n0" value="${esc(me.name)}" required></div><button class="btn lime">حفظ</button></form>`, { title: 'تعديل الاسم' });
   $('#nf').onsubmit = e => { e.preventDefault(); DB.tx(db => { db.users.find(u => u.id === me.id).name = $('#n0').value.trim(); }); s.close(); App.mod.render(true); };
+}
+
+/* ===== خيارات الإعدادات المشتركة (الراكب والكابتن) ===== */
+const WA_DEFAULT = '0795613710';
+const waIntl = p => { const d = String(p || WA_DEFAULT).replace(/\D/g, ''); return d.startsWith('962') ? d : '962' + d.replace(/^0/, ''); };
+const waLink = (txt = '') => `https://wa.me/${waIntl(S().whatsapp)}${txt ? '?text=' + encodeURIComponent(txt) : ''}`;
+const refCodeOf = u => 'Q' + (u.id || '').replace(/[^a-z0-9]/gi, '').toUpperCase().slice(-5).padStart(5, '7');
+function openExt(url) { try { const w = window.open(url, '_blank'); if (!w) location.href = url; } catch (e) { location.href = url; } }
+function menuGroup(title, items) {
+  return `<h3 class="mgh">${title}</h3><div class="menu">${items.map(([a, i, n, sub, cls]) => `<button data-a="${a}" class="${cls || ''}">${ic(i, 20)}<span>${n}${sub ? `<small class="mute">${sub}</small>` : ''}</span>${cls === 'red-t' ? '' : ic('chevL', 18)}</button>`).join('')}</div>`;
+}
+function helpGroups() {
+  const wa = S().whatsapp || WA_DEFAULT;
+  return menuGroup('المساعدة والتواصل', [['support', 'msg', 'تواصل مع الدعم داخل التطبيق', 'رسالة مكتوبة وبنرد عليك هون'], ['whatsapp', 'wa', 'تواصل معنا على واتساب', `<span class="num" dir="ltr">${esc(wa)}</span>`], ['faq', 'help', 'الأسئلة الشائعة']])
+    + menuGroup('عن التطبيق', [['terms', 'doc', 'الشروط والأحكام'], ['privacy', 'shield', 'سياسة الخصوصية'], ['about', 'info', 'عن QCAR']]);
+}
+function dangerGroup() {
+  return `<div class="menu mtop"><button data-a="logout" class="red-t">${ic('logout', 20)}<span>تسجيل الخروج</span></button><button data-a="deleteAcc" class="red-t">${ic('userX', 20)}<span>حذف الحساب</span></button></div>`;
+}
+const FAQ = {
+  rider: [['كيف بحسبوا الأجرة؟', () => `أول ${S().includedKm ?? 3} كم بـ ${JOD(S().includedFare ?? 1)}، وكل كيلومتر بعدها بـ ${JOD(S().extraPerKm ?? 1 / 3)}.`], ['شو المحفظة؟', () => `على كل رحلة بينخصم ${JOD(S().walletPerTrip ?? .25)} من محفظتك ومن الأجرة، والباقي بتدفعه نقداً. بتقدر تطفيها من صفحة المحفظة.`], ['في رسوم إذا لغيت الرحلة؟', () => 'لا، إلغاء الرحلة من الراكب بدون أي رسوم.'], ['كيف بكسب نقاط؟', () => 'مع كل رحلة بتكسب نقاط، وبتقدر تستبدلها برصيد أو تلعب فيها دولاب الحظ.'], ['نسيت غرض بالسيارة، شو بعمل؟', () => 'تواصل معنا من «تواصل مع الدعم» أو على واتساب واذكر وقت الرحلة.']],
+  captain: [['كيف بتوصلني الطلبات؟', () => 'اضغط «اضغط لتصبح نشطاً»، والطلبات القريبة ضمن نطاق التوزيع اللي اخترته بتوصلك مع رنة.'], ['كيف بغير نطاق التوزيع؟', () => 'من خانة النطاق على الخريطة بالشاشة الرئيسية، من 1 لـ 10 كم.'], ['كيف بشحن المحفظة؟', () => 'من صفحة المحفظة اضغط «طلب شحن» وابعث رقم الحوالة، والإدارة بتضيف الرصيد.'], ['ليش ما بتوصلني طلبات؟', () => `تأكد إنك نشط، وإن الموقع شغال، وإن رصيدك فوق ${JOD(S().minCaptainBalance)}.`]],
+};
+const sharedSettings = {
+  whatsapp: me => openExt(waLink(`مرحبا QCAR، أنا ${me.name} (${me.role === 'captain' ? 'كابتن' : 'راكب'}) رقمي ${me.phone}`)),
+  faq: me => sheet(`<div class="faq">${FAQ[me.role === 'captain' ? 'captain' : 'rider'].map(([q, a]) => `<details class="card"><summary><b>${q}</b></summary><p>${esc(a())}</p></details>`).join('')}</div><button class="btn ghost" data-x="wa">${ic('wa', 18)} لسا عندك سؤال؟ راسلنا على واتساب</button>`, { title: 'الأسئلة الشائعة' }) && ($('[data-x="wa"]').onclick = () => sharedSettings.whatsapp(me)),
+  terms: () => sheet(`<div class="doct"><p>باستخدامك تطبيق QCAR فأنت توافق على التالي:</p><ol><li>QCAR منصة بتوصل الراكب بالكابتن داخل الأردن.</li><li>الأجرة بتنحسب حسب المسافة وبتظهر قبل الطلب (تقريبية) وبعد الرحلة (نهائية).</li><li>الدفع نقداً للكابتن، مع خصم المحفظة إذا كانت مفعّلة.</li><li>الاحترام واجب بين الراكب والكابتن، وأي إساءة بتعرّض الحساب للإيقاف.</li><li>الكابتن مسؤول عن صلاحية رخصته وترخيص سيارته.</li><li>بيحق لـ QCAR إيقاف أي حساب بيخالف هاي الشروط.</li></ol></div>`, { title: 'الشروط والأحكام' }),
+  privacy: () => sheet(`<div class="doct"><ol><li>بنجمع الاسم ورقم الهاتف وموقعك أثناء استخدام التطبيق فقط، عشان نوصلك بالكابتن أو الراكب.</li><li>موقع الكابتن بيظهر للراكب بس خلال الرحلة.</li><li>ما بنبيع بياناتك لأي جهة.</li><li>صور الوثائق للكابتن بتشوفها الإدارة بس للتحقق.</li><li>بتقدر تحذف حسابك من الإعدادات بأي وقت. سجل الرحلات المالي بنحتفظ فيه حسب القانون.</li></ol></div>`, { title: 'سياسة الخصوصية' }),
+  about: me => sheet(`<div class="center"><img class="brandlogo" src="icons/${me.role === 'captain' ? 'captain' : 'rider'}-512.png" alt="QCAR"><h2>${APP_NAME}</h2><p class="mute">الإصدار <span class="num">1.0.0</span></p><p>تطبيق نقل ركاب أردني، مشوارك أوفر وأسهل.</p></div>`, { title: 'عن QCAR' }),
+  invite: me => inviteSheet(me),
+  deleteAcc: me => deleteAccount(me),
+};
+function inviteSheet(me) {
+  const s = S(), code = refCodeOf(me), cap = me.role === 'captain';
+  if (!me.refCode) DB.tx(db => { const u = db.users.find(x => x.id === me.id); if (u && !u.refCode) u.refCode = code; });
+  const mine = DB.data.users.filter(u => u.refBy === me.id), paid = mine.filter(u => u.refPaid).length;
+  const reward = cap ? `${JOD(s.referJod ?? 1)} لمحفظتك` : `${s.referPts ?? 200} نقطة إلك و${s.referPts ?? 200} نقطة لصاحبك`;
+  const when = cap ? 'لما ينضم ككابتن وتوافق عليه الإدارة' : 'لما يكمّل أول رحلة';
+  const link = s.appLink ? `\n${s.appLink}` : '';
+  const txt = cap ? `انضم لكباتن QCAR واكسب من سيارتك 🚖 سجّل بكود الدعوة: ${code}${link}` : `جرّب QCAR، مشوارك أوفر 🚕 سجّل بكود الدعوة ${code} وخذ ${s.referPts ?? 200} نقطة هدية!${link}`;
+  sheet(`<div class="center invite"><div class="okc">${ic('gift', 40, 2)}</div><h2>ادعُ ${cap ? 'كابتن' : 'صديق'} واكسب</h2><p class="mute">بتاخذ ${reward} ${when}.</p>
+    <div class="refc"><small class="mute">كود الدعوة تبعك</small><b class="num" dir="ltr">${code}</b><button class="lnk" data-x="copy">${ic('doc', 16)} نسخ الكود</button></div>
+    <div class="two"><button class="btn lime" data-x="wa">${ic('wa', 18)} واتساب</button><button class="btn ghost" data-x="share">${ic('share', 18)} مشاركة</button></div>
+    <div class="tri"><div class="card st"><small>دعوات</small><b class="num">${mine.length}</b></div><div class="card st"><small>مكتملة</small><b class="num lime-t">${paid}</b></div><div class="card st"><small>بانتظار</small><b class="num">${mine.length - paid}</b></div></div></div>`, { title: 'دعوة صديق' });
+  const copy = async () => { try { await navigator.clipboard.writeText(code); toast('تم نسخ الكود', 'ok'); } catch (e) { toast('الكود: ' + code); } };
+  $('[data-x="copy"]').onclick = copy;
+  $('[data-x="wa"]').onclick = () => openExt('https://wa.me/?text=' + encodeURIComponent(txt));
+  $('[data-x="share"]').onclick = async () => { try { if (navigator.share) return await navigator.share({ title: 'QCAR', text: txt }); } catch (e) { return; } try { await navigator.clipboard.writeText(txt); toast('تم نسخ رسالة الدعوة', 'ok'); } catch (e) { toast(txt); } };
+}
+/* مكافأة الدعوة: مرة وحدة لكل مدعو */
+function payReferral(db, invitee) {
+  if (!invitee || !invitee.refBy || invitee.refPaid) return;
+  const inv = db.users.find(u => u.id === invitee.refBy); invitee.refPaid = now();
+  const s = db.settings, pts = s.referPts ?? 200, jod = s.referJod ?? 1;
+  if (inv && inv.status === 'active') {
+    if (inv.role === 'captain') { inv.wallet = r2((inv.wallet || 0) + jod); addTx(db, inv.id, jod, `مكافأة دعوة ${invitee.name}`); notify(db, inv.id, 'مكافأة دعوة 🎁', `انضم ${invitee.name} بكود دعوتك، وانضاف ${JOD(jod)} لمحفظتك.`); }
+    else { inv.points = (inv.points || 0) + pts; notify(db, inv.id, 'مكافأة دعوة 🎁', `${invitee.name} كمّل أول رحلة بكود دعوتك، وانضافلك ${pts} نقطة.`); }
+  }
+  if (invitee.role === 'rider') { invitee.points = (invitee.points || 0) + pts; notify(db, invitee.id, 'هدية الدعوة 🎁', `انضافلك ${pts} نقطة لأنك سجلت بكود دعوة.`); }
+}
+const findRef = code => { const c = String(code || '').trim().toUpperCase(); return c ? DB.data.users.find(u => u.status === 'active' && u.role !== 'admin' && (u.refCode || refCodeOf(u)) === c) : null; };
+async function deleteAccount(me) {
+  const t = DB.data.trips.find(x => (x.riderId === me.id || x.captainId === me.id) && ACTIVE.includes(x.status));
+  if (t) return toast('عندك رحلة شغالة، خلّصها أولاً وبعدين احذف الحساب', 'bad');
+  if ((me.wallet || 0) < 0) return toast(`عليك مبلغ مستحق ${JOD(-me.wallet)}، سدّده أولاً من طلب شحن`, 'bad');
+  const s = sheet(`<div class="alert bad"><b>حذف الحساب نهائي</b><ul><li>ما رح تقدر تدخل على هذا الحساب مرة ثانية.</li>${me.wallet > 0 ? `<li>رصيد المحفظة (${JOD(me.wallet)}) بيروح. إذا بدك ترجعه تواصل مع الدعم قبل الحذف.</li>` : ''}${me.points ? `<li>نقاطك (${me.points}) بتروح.</li>` : ''}<li>سجل رحلاتك بيضل محفوظ عند الإدارة للضرورة المالية والقانونية بدون ما يرتبط فيك.</li></ul></div>
+    <form id="daf" class="form"><label for="dap">اكتب كلمة المرور للتأكيد</label><div class="inp">${ic('lock', 18)}<input id="dap" type="password" dir="ltr" required></div><label for="dar">ليش بدك تحذف حسابك؟ (اختياري)</label><div class="inp"><select id="dar"><option value="">اختر سبب</option><option>ما عاد بستخدم التطبيق</option><option>الأسعار</option><option>مشكلة برحلة</option><option>عندي حساب ثاني</option><option>سبب آخر</option></select></div><button class="btn red">${ic('trash', 18)} حذف حسابي نهائياً</button></form>`, { title: 'حذف الحساب' });
+  $('#daf').onsubmit = async e => { e.preventDefault(); if ($('#dap').value !== U(me.id).pass) return toast('كلمة المرور غير صحيحة', 'bad');
+    const why = $('#dar').value; s.close();
+    if (!await ask('متأكد؟', 'رح ينحذف حسابك نهائياً وما بتقدر ترجعه.', 'نعم، احذف', true, 'لا، رجوع')) return;
+    DB.tx(db => { const u = db.users.find(x => x.id === me.id); if (!u) return; u.online = false; u.status = 'deleted'; u.deletedAt = now(); u.deleteReason = why; u.origPhone = u.phone; u.phone = 'deleted-' + u.id; u.pass = ''; const ss = (u.sessions || [])[(u.sessions || []).length - 1]; if (ss && !ss.end) ss.end = now(); });
+    App.logout(); toast('تم حذف حسابك. منتمنالك كل الخير 🙏', 'ok'); };
 }

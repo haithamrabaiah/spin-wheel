@@ -91,6 +91,7 @@ const Engine = {
     const promo = trip.promoId ? db.promos.find(p => p.id === trip.promoId) : null;
     const rider = db.users.find(u => u.id === trip.riderId), cap = db.users.find(u => u.id === trip.captainId);
     const fare = calcFare({ km, from: trip.from, promo, rider });
+    if (rider && rider.refBy && !rider.refPaid && typeof payReferral === 'function') payReferral(db, rider);
     trip.fare = fare; trip.km = r3(km); trip.status = 'completed'; trip.endAt = t; trip.leg = null; trip.rated = false; trip.settled = true;
     if (!trip.to) trip.to = { name: 'رحلة بدون وجهة • نقطة النزول', lat: end.lat, lng: end.lng, open: true };
     // العمولة: داخلية للإدارة فقط

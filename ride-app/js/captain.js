@@ -128,7 +128,10 @@ const Captain = {
     } else {
       P.innerHTML = `<h1 class="pt">الإعدادات</h1><div class="card row gap"><div class="av lg">${esc(me.name[0])}</div><div class="grow"><b>${esc(me.name)}</b><div class="num mute">${esc(me.phone)}</div></div></div>
       <div class="card kv2"><div><small class="mute">السيارة</small><b>${esc(me.car?.model || '')}</b></div><div><small class="mute">اللون</small><b>${esc(me.car?.color || '')}</b></div><div><small class="mute">اللوحة</small><b class="num">${esc(me.car?.plate || '')}</b></div><div><small class="mute">التقييم</small><b class="num">★ ${me.rating || 5}</b></div></div>
-      <div class="menu">${[['notifOn', 'bell', 'تفعيل إشعارات الجهاز'], ['notifs', 'inbox', 'الإشعارات'], ['support', 'inbox', 'تواصل مع الدعم'], ['pass', 'key', 'تغيير كلمة المرور']].map(([a, i, n]) => `<button data-a="${a}">${ic(i, 20)}<span>${n}</span>${ic('chevL', 18)}</button>`).join('')}<button data-a="logout" class="red-t">${ic('logout', 20)}<span>تسجيل الخروج</span></button></div>`;
+      <button class="card invb" data-a="invite">${ic('gift', 26)}<span><b>ادعُ كابتن واكسب ${JOD(S().referJod ?? 1)}</b><small>بتنضاف لمحفظتك لما توافق الإدارة عليه</small></span>${ic('chevL', 18)}</button>
+      ${menuGroup('الحساب', [['pass', 'key', 'تغيير كلمة المرور'], ['invite', 'users', 'دعوة كابتن']])}
+      ${menuGroup('الإشعارات', [['notifs', 'inbox', 'الإشعارات'], ['notifOn', 'bell', 'تفعيل إشعارات الجهاز']])}
+      ${helpGroups()}${dangerGroup()}`;
     }
   },
   async click(e) {
@@ -154,6 +157,7 @@ const Captain = {
       topup: () => topupForm(me), support: () => supportForm(me), pass: () => passForm(me), notifOn: () => Notify.enable(),
       logout: () => { DB.tx(db => { const u = db.users.find(x => x.id === me.id); if (u.online) { u.online = false; const s = (u.sessions || [])[u.sessions.length - 1]; if (s && !s.end) s.end = now(); } }); App.logout(); },
     };
-    A[b.dataset.a] && A[b.dataset.a]();
+    if (A[b.dataset.a]) return A[b.dataset.a]();
+    sharedSettings[b.dataset.a] && sharedSettings[b.dataset.a](me);
   },
 };
