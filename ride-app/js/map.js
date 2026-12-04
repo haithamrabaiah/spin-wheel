@@ -28,11 +28,11 @@ const GStyle = {
       return true;
     } catch (e) { this.failed = true; console.warn('OpenFreeMap style:', e.message); return false; }
   },
-  build(dark) {
+  build(dark, sat) {
     const s = JSON.parse(JSON.stringify(this.raw));
     const C = dark
       ? { land: '#1f2124', water: '#17263c', park: '#1f3326', resid: '#232528', special: '#26282c', building: '#2a2d31', bline: '#33363b', road: '#3a3d42', casing: '#2b2e33', major: '#484c52', majorCase: '#33363b', motor: '#5b5f66', motorCase: '#41454b', text: '#9aa0a6', strong: '#c4c7cb', halo: '#1f2124' }
-      : { land: '#f8f7f4', water: '#90cdf4', park: '#c5e8b7', resid: '#f5f3ef', special: '#efece6', building: '#efedea', bline: '#e3e0db', road: '#ffffff', casing: '#e0ddd8', major: '#ffffff', majorCase: '#cfccc6', motor: '#fbd46b', motorCase: '#e5b444', text: '#5f6368', strong: '#202124', halo: '#ffffff' };
+      : { land: '#ecebe7', water: '#9fd1f7', park: '#bfe3ae', resid: '#e8e6e1', special: '#e2dfd8', building: '#d9d6cf', bline: '#c9c5bd', road: '#ffffff', casing: '#cdc9c2', major: '#fff3c4', majorCase: '#e3c46a', motor: '#fbcf5c', motorCase: '#d9a632', text: '#4a4f55', strong: '#1b1d21', halo: '#ffffff' };
     s.layers = s.layers.filter(l => !['natural_earth', 'building-3d', 'road_area_pattern', 'park_outline'].includes(l.id) && !/hatching|shield-us|road_shield_us/.test(l.id));
     const nameField = ['coalesce', ['get', 'name:ar'], ['get', 'name'], ['get', 'name:latin']];
     for (const l of s.layers) {
@@ -54,9 +54,25 @@ const GStyle = {
         p['text-halo-color'] = C.halo; p['text-halo-width'] = 1.6;
       }
     }
+    // نقاط الاهتمام (محلات، مساجد، مدارس) تظهر أبكر
+    for (const l of s.layers) { if (l.id === 'poi_r1') l.minzoom = 13.5; if (l.id === 'poi_r7') l.minzoom = 14.5; if (l.id === 'poi_r20') l.minzoom = 15.5; }
+    if (sat) {
+      // صور قمر صناعي حقيقية تحت الشوارع والأسماء
+      s.sources.sat = { type: 'raster', tiles: [SAT_URL], tileSize: 256, maxzoom: 19, attribution: 'صور القمر الصناعي © Esri, Maxar, Earthstar Geographics' };
+      const at = s.layers.findIndex(l => l['source-layer'] === 'transportation' && l.type === 'line');
+      s.layers.splice(at < 0 ? 1 : at, 0, { id: 'sat', type: 'raster', source: 'sat', paint: { 'raster-fade-duration': 150 } });
+      for (const l of s.layers) {
+        const p = l.paint;
+        if (l['source-layer'] === 'transportation' && l.type === 'line') { p['line-opacity'] = /casing/.test(l.id) ? 0 : 0.55; }
+        if (l.type === 'symbol' && p && p['text-color']) { p['text-color'] = '#ffffff'; p['text-halo-color'] = 'rgba(0,0,0,.85)'; p['text-halo-width'] = 1.6; }
+        if (l.id === 'building' || l.id === 'building-3d') l.layout = { ...(l.layout || {}), visibility: 'none' };
+      }
+    }
     return s;
   },
 };
+const SAT_URL = 'https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}';
+const MapPref = { get sat() { try { return localStorage.getItem('qcar.mapSat') === '1'; } catch (e) { return false; } }, set sat(v) { try { localStorage.setItem('qcar.mapSat', v ? '1' : '0'); } catch (e) { } } };
 
 const ll = p => ({ lat: typeof p.lat === 'function' ? p.lat() : p.lat, lng: typeof p.lng === 'function' ? p.lng() : p.lng });
 const Geo = {
@@ -172,7 +188,16 @@ class MapView {
     else if (this.gm) this.gm.setZoom(this.gm.getZoom() + d);
     else if (this.vb) { const f = d > 0 ? .6 : 1.66, cx = this.vb.x + this.vb.w / 2, cy = this.vb.y + this.vb.h / 2; this.tv = { w: this.vb.w * f, h: this.vb.h * f, x: cx - this.vb.w * f / 2, y: cy - this.vb.h * f / 2 }; }
   }
-  addZoom() { const z = document.createElement('div'); z.className = 'zoombox'; z.innerHTML = '<button aria-label="تكبير">+</button><button aria-label="تصغير">−</button>'; const [a, b] = z.children; a.onclick = e => { e.stopPropagation(); this.zoomBy(1); }; b.onclick = e => { e.stopPropagation(); this.zoomBy(-1); }; this.el.appendChild(z); this.zb = z; }
+  setSat(on) {
+    MapPref.sat = on; if (this.satBtn) { this.satBtn.classList.toggle('on', on); this.satBtn.querySelector('span').textContent = on ? 'خريطة' : 'قمر صناعي'; }
+    if (!this.mm) return;
+    const mm = this.mm; this.mmReady = false;
+    mm.setStyle(GStyle.build(this.dark, on), { diff: false });
+    mm.once('style.load', () => { this.mmReady = true; for (const [id, d] of Object.entries(this.data.ln)) this.line(id, d.path, d.style); for (const [id, d] of Object.entries(this.data.cc)) this.circle(id, d.p, d.r, d.color); });
+  }
+  addZoom() {
+    if (this.mm) { const t = document.createElement('button'); t.className = 'satbtn' + (MapPref.sat ? ' on' : ''); t.setAttribute('aria-label', 'تبديل عرض الخريطة'); t.innerHTML = `<i></i><span>${MapPref.sat ? 'خريطة' : 'قمر صناعي'}</span>`; t.onclick = e => { e.stopPropagation(); this.setSat(!MapPref.sat); }; this.el.appendChild(t); this.satBtn = t; }
+    const z = document.createElement('div'); z.className = 'zoombox'; z.innerHTML = '<button aria-label="تكبير">+</button><button aria-label="تصغير">−</button>'; const [a, b] = z.children; a.onclick = e => { e.stopPropagation(); this.zoomBy(1); }; b.onclick = e => { e.stopPropagation(); this.zoomBy(-1); }; this.el.appendChild(z); this.zb = z; }
 
   /* ----- Google ----- */
   initG() {
@@ -192,18 +217,18 @@ class MapView {
   initM() {
     this.el.classList.add('osm', 'gl', this.dark ? 'dark' : 'light');
     this.lw = document.createElement('div'); this.lw.style.cssText = 'position:absolute;inset:0'; this.el.appendChild(this.lw);
-    const mm = this.mm = new maplibregl.Map({ container: this.lw, style: GStyle.build(this.dark), center: [C0.lng, C0.lat], zoom: 13.5, dragRotate: false, pitchWithRotate: false, attributionControl: false, fadeDuration: 150 });
+    const mm = this.mm = new maplibregl.Map({ container: this.lw, style: GStyle.build(this.dark, MapPref.sat), center: [C0.lng, C0.lat], zoom: 13.5, dragRotate: false, pitchWithRotate: false, attributionControl: false, fadeDuration: 150 });
     mm.addControl(new maplibregl.AttributionControl({ compact: true }), 'top-right');
     mm.once('load', () => { const c = this.lw.querySelector('.maplibregl-ctrl-attrib'); if (c) c.classList.remove('maplibregl-compact-show'); });
     mm.touchZoomRotate.disableRotation();
     this.mmReady = false;
-    mm.on('load', () => { this.mmReady = true; for (const [id, d] of Object.entries(this.data.ln)) this.line(id, d.path, d.style); for (const [id, d] of Object.entries(this.data.cc)) this.circle(id, d.p, d.r, d.color); });
+    mm.on('load', () => { this.mmReady = true; this.mmLoaded = true; for (const [id, d] of Object.entries(this.data.ln)) this.line(id, d.path, d.style); for (const [id, d] of Object.entries(this.data.cc)) this.circle(id, d.p, d.r, d.color); });
     mm.on('click', e => this.click && this.click({ lat: e.lngLat.lat, lng: e.lngLat.lng }));
     mm.on('dragstart', () => { this.hold = now() + 8000; });
     mm.on('wheel', () => { this.hold = now() + 8000; });
     mm.on('touchstart', e => { if (e.originalEvent && e.originalEvent.touches && e.originalEvent.touches.length > 1) this.hold = now() + 8000; });
     // إذا ما حمّلت الخريطة خلال 12 ثانية ننتقل لخرائط OpenStreetMap العادية
-    setTimeout(() => { if (this.alive && this.mm && !this.mmReady) { console.warn('Vector map failed, switching to OSM raster'); GStyle.failed = true; this.reinit(() => this.initO()); } }, 12000);
+    setTimeout(() => { if (this.alive && this.mm && !this.mmLoaded) { console.warn('Vector map failed, switching to OSM raster'); GStyle.failed = true; this.reinit(() => this.initO()); } }, 12000);
   }
   reinit(fn) {
     for (const k of Object.keys(this.mk)) this.del(k);
