@@ -339,6 +339,9 @@ class MapView {
     const car = c => `<g class="rot"><path d="${CAR_PATH}" fill="${c}" stroke="#0b0b0b" stroke-width="1.6"/><rect x="-5" y="-6" width="10" height="5" rx="1.5" fill="#0b0b0b" opacity=".55"/></g>`;
     if (k === 'car') return `<circle r="20" fill="#e4ff1a" opacity=".22"/>${car('#e4ff1a')}`;
     if (k === 'carIdle') return car('#f4f4f4');
+    // أسهم الكباتن بلوحة الإدارة: أخضر متاح، برتقالي في رحلة
+    if (k === 'carA' || k === 'carB') { const c = k === 'carA' ? '#1e8e3e' : '#f57c00'; return `<circle r="19" fill="#000" opacity=".18" cy="2"/><circle r="17" fill="${c}" stroke="#fff" stroke-width="3"/><g class="rot"><path d="M0,-9 L7.5,7.5 L0,3.5 L-7.5,7.5 Z" fill="#fff"/></g>`; }
+    if (k === 'req') return `<circle r="20" fill="#a0522d" opacity=".25" class="pulse"/><circle r="12" fill="#a0522d" stroke="#fff" stroke-width="3"/><circle r="3.5" fill="#fff"/>`;
     if (k === 'pickup' || k === 'drop') return `<path d="${PIN_PATH}" fill="${k === 'pickup' ? '#2ecc8f' : '#ff5a5a'}" stroke="#fff" stroke-width="2"/><circle cy="-17" r="3.5" fill="#fff"/>${label ? `<text y="-34" text-anchor="middle" class="m-pl">${esc(label)}</text>` : ''}`;
     if (k === 'zone') return '';
     return `<circle r="22" fill="#1a73e8" opacity=".16"/><circle r="10" fill="#1a73e8" stroke="#fff" stroke-width="3.5"/>`;

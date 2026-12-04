@@ -1,17 +1,17 @@
 /* ===== لوحة الإدارة ===== */
 const PAGES = [
-  ['stats', 'activity', 'الإحصائيات'], ['live', 'radio', 'الرحلات المباشرة'], ['trips', 'car', 'جميع الرحلات'], ['captains', 'userCheck', 'إدارة الكباتن'], ['riders', 'users', 'إدارة الركاب'],
+  ['stats', 'activity', 'الإحصائيات'], ['live', 'radio', 'الرحلات الجارية'], ['book', 'phone', 'حجز رحلة لراكب'], ['trips', 'car', 'جميع الرحلات'], ['captains', 'userCheck', 'إدارة الكباتن'], ['adduser', 'plus', 'تسجيل كابتن أو راكب'], ['riders', 'users', 'إدارة الركاب'],
   ['approvals', 'checkCircle', 'الموافقات'], ['fares', 'dollar', 'إعدادات الأجرة'], ['commissions', 'trend', 'العمولات والإيرادات'], ['loyalty', 'gift', 'نقاط الولاء'], ['zones', 'pin', 'مناطق الازدحام'], ['promos', 'ticket', 'أكواد الخصم'],
   ['sendcode', 'send', 'إرسال كود'], ['addbal', 'search', 'إضافة رصيد'], ['topups', 'wallet', 'شحن المحفظة'], ['bans', 'ban', 'حظر كابتن'], ['notifs', 'bell', 'الإشعارات'], ['autonotifs', 'clock', 'الإشعارات التلقائية'], ['wheel', 'gift', 'إدارة دولاب الحظ'],
-  ['test', 'flask', 'اختبار'], ['resets', 'key', 'استعادة كلمة المرور'], ['inbox', 'inbox', 'البريد الوارد'], ['roles', 'shield', 'الرتب والصلاحيات'],
+  ['test', 'flask', 'اختبار'], ['resets', 'key', 'استعادة كلمة المرور'], ['inbox', 'inbox', 'البريد الوارد'], ['roles', 'shield', 'الرتب والصلاحيات'], ['audit', 'history', 'سجل العمليات'],
 ];
-const LIVE_PAGES = ['stats', 'live', 'captains', 'trips', 'approvals', 'topups', 'resets', 'inbox'];
+const LIVE_PAGES = ['stats', 'live', 'tripv', 'audit', 'captains', 'trips', 'approvals', 'topups', 'resets', 'inbox'];
 const fld = (label, id, val, unit = '', type = 'number', step = 'any') => `<label for="${id}">${label}</label><div class="inp unit">${unit ? `<span class="u">${unit}</span>` : ''}<input id="${id}" type="${type}" step="${step}" value="${esc(val ?? '')}" dir="ltr"></div>`;
 const cntBadge = n => n ? `<i class="cnt">${n}</i>` : '';
 
 const Admin = {
   st: { page: 'stats', chart: 'rev', range: 'week', trF: 'all', trQ: '', trP: 0, capTab: 'list', capF: 'all', capQ: '', rdQ: '', rev: -1 },
-  can(p) { const me = App.me(); return me.perms === 'all' || (me.perms || []).includes(p); },
+  can(p) { if (p === 'tripv') return this.can('live') || this.can('trips'); const me = App.me(); return me.perms === 'all' || (me.perms || []).includes(p); },
   mount(root) {
     this.root = root; const first = PAGES.find(p => this.can(p[0])); if (!this.can(this.st.page)) this.st.page = first ? first[0] : 'stats';
     root.innerHTML = `<div class="adm"><aside class="drawer" id="drawer"><div class="dh"><b class="brand row gap"><img src="icons/admin-192.png" alt="" class="admlogo"> QCAR <span class="lime-t">Admin</span></b><button class="icbtn" data-a="closeMenu" aria-label="إغلاق">${ic('x', 24)}</button></div><nav id="nav"></nav><button class="navi out" data-a="logout">${ic('logout', 22)}<span>خروج</span></button></aside><div class="dbg" id="dbg" data-a="closeMenu"></div>
@@ -23,17 +23,17 @@ const Admin = {
   nav() {
     const d = DB.data, badges = { approvals: d.users.filter(u => u.status === 'pending').length, topups: d.topups.filter(t => t.status === 'pending').length, resets: d.resets.filter(r => r.status === 'pending').length, inbox: d.inbox.filter(m => !m.read).length, live: d.trips.filter(t => ACTIVE.includes(t.status)).length };
     $('#nav').innerHTML = PAGES.filter(p => this.can(p[0])).map(([k, i, n]) => `<button class="navi ${k === this.st.page ? 'on' : ''}" data-page="${k}">${ic(i, 22)}<span>${n}</span>${cntBadge(badges[k])}</button>`).join('');
-    $('#livei').innerHTML = `live ${badges.live} <i class="ld"></i>`;
+    $('#livei').innerHTML = `مباشر ${badges.live} <i class="ld"></i>`;
   },
   show(p) {
     if (!this.can(p)) return toast('ليس لديك صلاحية لهذه الصفحة', 'bad');
     this.st.page = p; $('#drawer').classList.remove('open'); $('#dbg').classList.remove('open');
     if (this.map) { this.map.destroy(); this.map = null; }
     this.ro && this.ro.disconnect(); this.ro = null;
-    $('#ptitle').textContent = PAGES.find(x => x[0] === p)[2];
+    $('#ptitle').textContent = p === 'tripv' ? 'تفاصيل الرحلة' : PAGES.find(x => x[0] === p)[2];
     this.render(true); $('#acont').scrollTop = 0;
   },
-  refresh() { this.render(); }, tick() { this.render(); },
+  refresh() { this.render(); }, tick() { this.render(); this.opsTick && this.opsTick(); },
   render(force) {
     const st = this.st; this.nav();
     if (this.map) this.mapTick();
@@ -93,9 +93,9 @@ const Admin = {
     if (q) L = L.filter(t => [U(t.riderId), U(t.captainId)].some(u => u && (u.name.includes(q) || u.phone.includes(q))));
     const per = 25, pages = Math.max(1, Math.ceil(L.length / per)); st.trP = Math.min(st.trP, pages - 1);
     const rows = L.slice(st.trP * per, st.trP * per + per);
-    return `<div class="inp srch">${ic('search', 18)}<input id="trQ" placeholder="بحث بالاسم أو الهاتف" value="${esc(st.trQ)}"></div>
+    return `<div class="row between wrap"><span class="mute sm num">${L.length} رحلة</span><button class="btn ghost sm" data-a="exportTrips">${ic('upload', 16)} تصدير لملف إكسل</button></div><div class="inp srch">${ic('search', 18)}<input id="trQ" placeholder="بحث بالاسم أو الهاتف" value="${esc(st.trQ)}"></div>
     <div class="chips">${[['all', 'الكل'], ['active', 'نشطة'], ['completed', 'مكتملة'], ['cancelled', 'ملغاة']].map(([k, n]) => `<button class="chip ${st.trF === k ? 'on' : ''}" data-trf="${k}">${n} <span class="num">${k === 'all' ? DB.data.trips.length : DB.data.trips.filter(t => k === 'active' ? ACTIVE.includes(t.status) : t.status === k).length}</span></button>`).join('')}</div>
-    <div class="tbl"><table><thead><tr><th>الراكب</th><th>الكابتن</th><th>الحالة</th><th>المبلغ</th><th>اليوم</th></tr></thead><tbody>${rows.map(t => `<tr data-trip="${t.id}"><td>${esc(U(t.riderId)?.name || '-')}</td><td>${esc(U(t.captainId)?.name || '-')}</td><td>${pill(t.status)}</td><td class="num">${n3(t.fare?.total ?? t.est?.total ?? 0)}</td><td class="num mute">${new Date(t.createdAt).toLocaleDateString('ar-JO', { day: 'numeric' })}</td></tr>`).join('') || '<tr><td colspan="5" class="mute center">لا توجد نتائج</td></tr>'}</tbody></table></div>
+    <div class="tbl"><table><thead><tr><th>الراكب</th><th>الكابتن</th><th>الحالة</th><th>المبلغ</th><th>اليوم</th></tr></thead><tbody>${rows.map(t => `<tr data-trip="${t.id}"><td><span class="tno num">${tripNo(t)}</span> ${esc(U(t.riderId)?.name || '-')}</td><td>${esc(U(t.captainId)?.name || '-')}</td><td>${pill(t.status)}</td><td class="num">${n3(t.fare?.total ?? t.est?.total ?? 0)}</td><td class="num mute">${new Date(t.createdAt).toLocaleDateString('ar-JO', { day: 'numeric' })}</td></tr>`).join('') || '<tr><td colspan="5" class="mute center">لا توجد نتائج</td></tr>'}</tbody></table></div>
     <div class="pager"><button class="btn ghost sm" data-a="trPrev" ${st.trP ? '' : 'disabled'}>السابق</button><span class="mute">صفحة <b class="num">${st.trP + 1}</b> من <span class="num">${pages}</span></span><button class="btn ghost sm" data-a="trNext" ${st.trP < pages - 1 ? '' : 'disabled'}>التالي</button></div>`;
   },
   tripSheet(id) {
@@ -344,11 +344,13 @@ const Admin = {
     $('#rf').onsubmit = e => { e.preventDefault(); const ph = normPhone($('#rp').value); if (!isPhone(ph)) return toast('رقم هاتف غير صحيح', 'bad'); const perms = $('#rall').checked ? 'all' : $$('#rperms input:checked').map(i => i.value); if (a && a.id === App.me().id && perms !== 'all' && !perms.includes('roles')) return toast('لا يمكنك إزالة صلاحية الرتب عن نفسك', 'bad'); DB.tx(db => { if (a) { const x = db.users.find(u => u.id === a.id); x.name = $('#rn').value.trim(); x.phone = ph; x.perms = perms; } else { if (db.users.some(u => u.role === 'admin' && u.phone === ph)) return; db.users.push({ id: uid(), role: 'admin', name: $('#rn').value.trim(), phone: ph, pass: $('#rpw').value, status: 'active', perms, createdAt: now() }); } }); s.close(); toast('تم الحفظ', 'ok'); this.render(true); };
   },
   /* ---------- الخرائط ---------- */
-  mkMap(id, mode = 'live') { const el = $('#' + id); if (!el) return; if (this.map) this.map.destroy(); this.map = new MapView(el, { dark: true }); this.mapMode = mode; this.mapFit = false; if (mode === 'zones') this.map.onClick(p => { this.zp = p; this.map.set('zp', p, 'drop'); const l = $('#zpL'); if (l) l.textContent = `المركز: ${p.lat.toFixed(4)}, ${p.lng.toFixed(4)}`; }); this.mapTick(); },
+  mkMap(id, mode = 'live') { const el = $('#' + id); if (!el) return; if (this.map && this.mapId === id && this.mapMode === mode) { el.replaceWith(this.map.el); try { this.map.mm && this.map.mm.resize(); this.map.lm && this.map.lm.invalidateSize(); } catch (e) { } this.mapTick(); return false; } if (this.map) this.map.destroy(); this.mapId = id; this.map = new MapView(el, { dark: true }); this.mapMode = mode; this.mapFit = false; if (mode === 'zones') this.map.onClick(p => { this.zp = p; this.map.set('zp', p, 'drop'); const l = $('#zpL'); if (l) l.textContent = `المركز: ${p.lat.toFixed(4)}, ${p.lng.toFixed(4)}`; }); this.mapTick(); return true; },
   mapTick() {
     const m = this.map, d = DB.data; if (!m || !document.body.contains(m.el)) return;
     const pts = [];
-    if (this.mapMode === 'zones') { d.zones.forEach(z => m.circle('z' + z.id, z.active ? z : null, z.radius)); pts.push(...d.zones); }
+    if (this.mapMode === 'ops') this.mapOps(m, d, pts);
+    else if (this.mapMode === 'trip') this.mapTrip(m, d);
+    else if (this.mapMode === 'zones') { d.zones.forEach(z => m.circle('z' + z.id, z.active ? z : null, z.radius)); pts.push(...d.zones); }
     else {
       const caps = d.users.filter(u => isOnline(u) && u.loc); caps.forEach(c => { m.set('c' + c.id, c.loc, busy(c.id) ? 'car' : 'carIdle'); pts.push(c.loc); }); m.keep('c', caps.map(c => 'c' + c.id));
       if (this.mapMode === 'live') { const act = d.trips.filter(t => ACTIVE.includes(t.status)); act.forEach(t => { m.set('p' + t.id, t.status === 'ongoing' ? null : t.from, 'pickup'); m.set('d' + t.id, t.to, 'drop'); pts.push(t.from); }); m.keep('p', act.map(t => 'p' + t.id)); m.keep('d', act.map(t => 'd' + t.id)); }
@@ -359,8 +361,9 @@ const Admin = {
   async click(e) {
     const g = (s) => e.target.closest(s);
     let b;
+    if (this.opsClick && this.opsClick(e)) return;
     if ((b = g('[data-page]'))) return this.show(b.dataset.page);
-    if ((b = g('[data-trip]'))) return this.tripSheet(b.dataset.trip);
+    if ((b = g('[data-trip]'))) return this.openTrip(b.dataset.trip);
     if (g('#sheetM')) return;
     const st = this.st;
     if ((b = g('[data-wp]'))) { const id = b.dataset.id, a = b.dataset.wp;

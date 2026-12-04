@@ -490,3 +490,27 @@ img.nb-ic{width:22px;height:22px;border-radius:6px;display:block;border:0}
 .satbtn i{display:block;background:linear-gradient(135deg,#3d5a2a,#6b7f4a 40%,#8a7b5c 60%,#4b6a3a)}
 .satbtn.on i{background:linear-gradient(135deg,#ecebe7,#ffffff 45%,#fff3c4 55%,#bfe3ae)}
 .satbtn span{font:600 8.5px/1.2 var(--f);color:#111;padding:2px 0 3px;background:#fff;white-space:nowrap}
+/* الإدارة: مركز العمليات وتفاصيل الرحلة */
+.opsk{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px}
+@media(max-width:620px){.opsk{grid-template-columns:repeat(2,minmax(0,1fr))}}
+.dot.g{background:#1e8e3e}.dot.o{background:#f57c00}.dot.br{background:#a0522d}
+.mapbox.ops{height:min(62vh,560px)}.mapbox.trip{height:min(46vh,420px)}
+.tbl.ops td{vertical-align:middle;padding:12px 10px}.tbl.ops tr{cursor:pointer}.tbl.ops tbody tr:hover{background:var(--s2)}
+.tbl.ops .route{min-width:170px}.nowrap{white-space:nowrap}
+.tno{display:inline-block;background:var(--s2);border:1px solid var(--line);border-radius:10px;padding:3px 8px;font-size:13px;font-weight:600}
+.warn-t{color:var(--amber)}
+.tsum{gap:10px}.tsum .big{font-size:22px}
+.pcard .grow{display:grid;gap:1px}.pcard a.icbtn,.pcard .icbtn{flex:none}
+.tline{list-style:none;margin:10px 0 0;padding:0;display:grid;gap:0}
+.tline li{position:relative;padding:0 26px 14px 0;display:flex;justify-content:space-between;gap:10px;color:var(--mute)}
+.tline li::before{content:'';position:absolute;right:4px;top:5px;width:11px;height:11px;border-radius:50%;background:var(--s3);border:2px solid var(--line)}
+.tline li::after{content:'';position:absolute;right:9px;top:18px;bottom:0;width:2px;background:var(--line)}
+.tline li:last-child::after{display:none}
+.tline li.done{color:var(--ink)}.tline li.done::before{background:var(--lime);border-color:var(--lime)}
+.backl{display:inline-flex;align-items:center;gap:4px;align-self:flex-start}.backl svg{transform:scaleX(-1)}
+.acts.big{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px}
+.bkr{display:flex;gap:10px;align-items:center;width:100%;text-align:right}.bkr span{display:grid}
+.pulse{transform-origin:center;animation:pls 1.6s ease-out infinite}
+@keyframes pls{0%{transform:scale(.6);opacity:.5}100%{transform:scale(1.5);opacity:0}}
+#acont>*{flex-shrink:0}
+.ftrow>div{display:grid;gap:1px}
