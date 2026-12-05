@@ -71,11 +71,11 @@ const Admin = {
       const P = V.map((v, i) => [X(i), Y(v)]);
       let path = `M${P[0][0]},${P[0][1]}`; for (let i = 0; i < P.length - 1; i++) { const p0 = P[i - 1] || P[i], p1 = P[i], p2 = P[i + 1], p3 = P[i + 2] || p2; path += ` C${p1[0] + (p2[0] - p0[0]) / 6},${Math.min(H - B, p1[1] + (p2[1] - p0[1]) / 6)} ${p2[0] - (p3[0] - p1[0]) / 6},${Math.min(H - B, p2[1] - (p3[1] - p1[1]) / 6)} ${p2[0]},${p2[1]}`; }
       const ticks = [0, 1, 2, 3, 4].map(k => mx / 1.12 * k / 4), step = W < 520 ? (V.length > 10 ? 4 : 2) : (V.length > 10 ? 2 : 1);
-      fig.innerHTML = `<svg width="${W}" height="${H}"><defs><linearGradient id="gf" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#FFFFFF" stop-opacity=".25"/><stop offset="1" stop-color="#FFFFFF" stop-opacity="0"/></linearGradient></defs>
+      fig.innerHTML = `<svg width="${W}" height="${H}"><defs><linearGradient id="gf" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#0C5235" stop-opacity=".25"/><stop offset="1" stop-color="#0C5235" stop-opacity="0"/></linearGradient></defs>
         ${ticks.map(v => `<line x1="${L}" x2="${W - R}" y1="${Y(v)}" y2="${Y(v)}" class="gl"/><text x="${L - 8}" y="${Y(v) + 4}" text-anchor="end" class="ax">${st.chart === 'rev' ? v.toFixed(v < 10 ? 2 : 0) : Math.round(v)}</text>`).join('')}
         ${buckets.map((b, i) => i % step === 0 ? `<text x="${X(i)}" y="${H - 8}" text-anchor="middle" class="ax">${b.l}</text>` : '').join('')}
-        <path d="${path} L${X(V.length - 1)},${H - B} L${L},${H - B}Z" fill="url(#gf)"/><path d="${path}" fill="none" stroke="#FFFFFF" stroke-width="3" stroke-linecap="round"/>
-        <circle cx="${P[P.length - 1][0]}" cy="${P[P.length - 1][1]}" r="5" fill="#FFFFFF" stroke="#000" stroke-width="2"/></svg>`;
+        <path d="${path} L${X(V.length - 1)},${H - B} L${L},${H - B}Z" fill="url(#gf)"/><path d="${path}" fill="none" stroke="#0C5235" stroke-width="3" stroke-linecap="round"/>
+        <circle cx="${P[P.length - 1][0]}" cy="${P[P.length - 1][1]}" r="5" fill="#0C5235" stroke="#fff" stroke-width="2"/></svg>`;
     };
     draw(); this.ro = new ResizeObserver(draw); this.ro.observe(fig);
   },

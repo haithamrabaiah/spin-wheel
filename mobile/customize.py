@@ -10,8 +10,8 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 FONT = '/usr/share/fonts/opentype/inter/Inter-ExtraBold.otf'
 LIME, BLACK, WHITE = (228, 255, 26), (0, 0, 0), (255, 255, 255)
 APPS = {
-    'rider':   {'name': 'BOB CAR',       'bg': brand.CHARCOAL, 'fg': brand.IVORY, 'label': ''},
-    'captain': {'name': 'BOB CAR كابتن', 'bg': brand.IVORY, 'fg': brand.CHARCOAL, 'label': ''},
+    'rider':   {'name': 'BOB CAR',       'bg': brand.IVORY, 'fg': brand.CHARCOAL, 'label': ''},
+    'captain': {'name': 'BOB CAR كابتن', 'bg': brand.CHARCOAL, 'fg': brand.IVORY, 'label': ''},
 }
 
 def font(sz): return ImageFont.truetype(FONT, int(sz))
@@ -21,7 +21,7 @@ def q_icon(size, bg, fg, label='', scale=1.0, transparent=False, round_=False):
     return brand.compose(size, bg, fg, scale=scale, transparent=transparent, round_=round_)
 
 def splash(w, h, cfg):
-    im = Image.new('RGB', (w, h), brand.CHARCOAL); s = int(min(w, h) * .34)
+    im = Image.new('RGB', (w, h), brand.IVORY); s = int(min(w, h) * .34)
     ic = brand.compose(s, cfg['bg'], cfg['fg']).convert('RGB')
     m = Image.new('L', (s, s), 0); ImageDraw.Draw(m).rounded_rectangle([0, 0, s - 1, s - 1], radius=int(s * .22), fill=255)
     im.paste(ic, ((w - s) // 2, (h - s) // 2), m); return im

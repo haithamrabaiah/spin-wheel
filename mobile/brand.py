@@ -55,7 +55,7 @@ def compose(size, bg, fg, scale=1.0, transparent=False, round_=False, short=Fals
     return out
 
 # ألوان كل تطبيق: الراكب فحمي وكتابة عاجية، الكابتن عكسه، الإدارة فحمي أغمق
-THEMES = {'rider': (CHARCOAL, IVORY), 'captain': (IVORY, CHARCOAL), 'admin': ((9, 62, 40), IVORY)}
+THEMES = {'rider': (IVORY, CHARCOAL), 'captain': (CHARCOAL, IVORY), 'admin': (IVORY, (9, 62, 40))}
 
 if __name__ == '__main__':
     out = os.path.join(HERE, '..', 'ride-app', 'icons')
@@ -63,5 +63,5 @@ if __name__ == '__main__':
         for s in (192, 512): compose(s, bg, fg).convert('RGB').save(f'{out}/{app}-{s}.png')
         compose(512, bg, fg, scale=.78).convert('RGB').save(f'{out}/{app}-maskable-512.png')
         compose(180, bg, fg).convert('RGB').save(f'{out}/{app}-apple-180.png')
-    compose(1024, CHARCOAL, IVORY).convert('RGB').save(f'{out}/qcar-logo.png')          # الشعار الكامل
+    compose(1024, IVORY, CHARCOAL).convert('RGB').save(f'{out}/qcar-logo.png')          # الشعار الكامل
     print('web icons done')

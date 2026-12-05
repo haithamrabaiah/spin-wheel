@@ -15,7 +15,7 @@ const Intro = {
     const route = 'M30 60 L115 60 L115 420 L262 420 L262 330';
     return `<svg viewBox="0 0 ${W} ${H}" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
       <defs><filter id="iglow" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="7"/></filter>
-      <radialGradient id="ivig" cx="50%" cy="45%" r="70%"><stop offset="55%" stop-color="#0C5235" stop-opacity="0"/><stop offset="100%" stop-color="#083823" stop-opacity=".9"/></radialGradient></defs>
+      <radialGradient id="ivig" cx="50%" cy="45%" r="70%"><stop offset="55%" stop-color="#ffffff" stop-opacity="0"/><stop offset="100%" stop-color="#e9f2ed" stop-opacity=".9"/></radialGradient></defs>
       <g transform="rotate(-9 210 430)">
         <rect x="-200" y="-200" width="820" height="1260" class="ist"/>
         ${blocks}
