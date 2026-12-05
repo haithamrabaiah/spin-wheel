@@ -44,14 +44,14 @@ const Wheel = {
   /* رسم الدولاب SVG */
   /* الدولاب: الأقسام رسم SVG، والأسماء نص HTML (حتى يطلع العربي صح) وكله بيلف مع بعض */
   svg(w, size = 300) {
-    const P = w.prizes.filter(p => p.active), n = Math.max(P.length, 1), R = size / 2, r = R - 8, cols = ['#F8F5F2', '#2D2D2D'];
+    const P = w.prizes.filter(p => p.active), n = Math.max(P.length, 1), R = size / 2, r = R - 8, cols = ['#FFFFFF', '#0C5235'];
     let segs = '', labels = '';
     P.forEach((p, i) => {
       const a0 = (i / n) * 2 * Math.PI - Math.PI / 2, a1 = ((i + 1) / n) * 2 * Math.PI - Math.PI / 2, mid = (i + .5) / n * 360;
       segs += `<path d="M0 0 L${Math.cos(a0) * r} ${Math.sin(a0) * r} A${r} ${r} 0 ${n === 1 ? 1 : 0} 1 ${Math.cos(a1) * r} ${Math.sin(a1) * r} Z" fill="${p.stock > 0 ? cols[i % 2] : '#bdbdbd'}" stroke="#111" stroke-width="2"/>`;
-      labels += `<span class="whl" style="color:${i % 2 && p.stock > 0 ? '#F8F5F2' : '#2D2D2D'};transform:translate(-50%,-50%) rotate(${mid}deg) translateY(${-r * .655}px) rotate(${mid < 180 ? -90 : 90}deg)">${esc(p.name)}</span>`;
+      labels += `<span class="whl" style="color:${i % 2 && p.stock > 0 ? '#FFFFFF' : '#0C5235'};transform:translate(-50%,-50%) rotate(${mid}deg) translateY(${-r * .655}px) rotate(${mid < 180 ? -90 : 90}deg)">${esc(p.name)}</span>`;
     });
-    const rim = [...Array(24)].map((_, i) => `<circle cx="${Math.cos(i / 24 * 6.283) * (R - 4)}" cy="${Math.sin(i / 24 * 6.283) * (R - 4)}" r="3" fill="#F8F5F2"/>`).join('');
+    const rim = [...Array(24)].map((_, i) => `<circle cx="${Math.cos(i / 24 * 6.283) * (R - 4)}" cy="${Math.sin(i / 24 * 6.283) * (R - 4)}" r="3" fill="#FFFFFF"/>`).join('');
     return `<div class="whrot" id="whrot" style="width:${size}px;height:${size}px"><svg viewBox="${-R} ${-R} ${size} ${size}" width="${size}" height="${size}">${segs}<circle r="${R - 4}" fill="none" stroke="#111" stroke-width="8"/>${rim}</svg>${labels}</div>`;
   },
   terms(w) { return `<ul class="terms"><li>كل محاولة بتكلف <b class="num">${w.cost}</b> نقطة، وبتنخصم مرة وحدة بس.</li><li>نتيجة الدولاب بتنحدد قبل الدوران حسب احتمالات ومخزون الجوائز، وحركة الدولاب للعرض فقط.</li><li>الجوائز حسب المخزون المتوفر، والجائزة الخلصانة ما بتطلع.</li><li>الرصيد والنقاط بينضافوا فوراً، وأكواد الخصم والرحلة المجانية بتتطبق تلقائياً على رحلتك القادمة خلال 30 يوم.</li><li>الجوائز العينية (هاتف، ساعة، سماعات، قسائم) بتتسلم بعد تواصل فريق BOB CAR معك على رقمك المسجّل.</li><li>${w.start || w.end ? `مدة الحملة: ${w.start ? arShort(w.start) : 'من الآن'} ← ${w.end ? arShort(w.end) : 'حتى إشعار آخر'}.` : 'الحملة مستمرة حتى إشعار آخر.'}</li><li>بيحق لـ BOB CAR إيقاف الحملة أو تعديل الجوائز، وأي محاولة تلاعب بتلغي الجائزة.</li></ul>`; },

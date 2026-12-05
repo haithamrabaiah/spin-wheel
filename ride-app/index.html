@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="claude:viewport-fit-sides" content="cover">
-<meta name="theme-color" content="#2D2D2D">
+<meta name="theme-color" content="#0C5235">
 <title>BOB CAR</title>
 <meta name="description" content="BOB CAR: تطبيق الركاب وتطبيق الكباتن ولوحة الإدارة">
 <link rel="icon" href="icons/rider-192.png">
@@ -15,13 +15,13 @@
 /* VOICE everyday product launcher: pick your app
    IDEA two app icons on a phone home screen
    PICTURE the two app icons, big, side by side
-   COLOUR charcoal #2D2D2D ground, ivory #F8F5F2
+   COLOUR charcoal #0C5235 ground, ivory #FFFFFF
    TYPE IBM Plex Sans Arabic
    LAYOUT logo, two app cards side by side (stacked on phone), then demo + admin links */
-:root{color-scheme:dark;--lime:#F8F5F2;--bg:#2D2D2D;--s1:#373737;--line:#4a4a4a;--mute:#aaa59f}
+:root{color-scheme:dark;--lime:#FFFFFF;--bg:#0C5235;--s1:#116040;--line:#1F7A54;--mute:#A8CDBB}
 *{box-sizing:border-box;min-width:0}
 html,body{margin:0;min-height:100%}
-body{background:var(--bg);color:#F8F5F2;font:16px/1.55 'IBM Plex Sans Arabic',system-ui,sans-serif;padding:calc(36px + env(safe-area-inset-top,0px)) max(5vw,16px,env(safe-area-inset-right,0px)) 48px max(5vw,16px,env(safe-area-inset-left,0px))}
+body{background:var(--bg);color:#FFFFFF;font:16px/1.55 'IBM Plex Sans Arabic',system-ui,sans-serif;padding:calc(36px + env(safe-area-inset-top,0px)) max(5vw,16px,env(safe-area-inset-right,0px)) 48px max(5vw,16px,env(safe-area-inset-left,0px))}
 .wrap{max-width:920px;margin:0 auto;display:grid;gap:22px}
 .logo{width:clamp(110px,22vw,150px);height:auto;border-radius:28px;justify-self:center;box-shadow:0 10px 30px #0006}
 h1{font-size:clamp(22px,4vw,30px);margin:0;text-align:center;font-weight:600}
@@ -33,14 +33,14 @@ p.sub{margin:-10px 0 0;text-align:center;color:var(--mute)}
 .app h2{margin:0;font-size:24px}
 .app p{margin:0;color:var(--mute)}
 .app ul{margin:0;padding-inline-start:18px;color:#d9d4ce;font-size:15px;display:grid;gap:2px}
-.go{display:inline-flex;align-items:center;justify-content:center;min-height:52px;border-radius:16px;background:var(--lime);color:#2D2D2D;font-weight:700;font-size:17px}
+.go{display:inline-flex;align-items:center;justify-content:center;min-height:52px;border-radius:16px;background:var(--lime);color:#0C5235;font-weight:700;font-size:17px}
 .app.cap .go{background:transparent;color:var(--lime);border:1.5px solid var(--lime)}
-.demo{display:flex;align-items:center;justify-content:space-between;gap:16px;flex-wrap:wrap;background:#373737;border:1.5px solid rgba(248,245,242,.4);border-radius:24px;padding:18px 20px;text-decoration:none;color:inherit}
+.demo{display:flex;align-items:center;justify-content:space-between;gap:16px;flex-wrap:wrap;background:#116040;border:1.5px solid rgba(255,255,255,.4);border-radius:24px;padding:18px 20px;text-decoration:none;color:inherit}
 .demo b{font-size:19px;display:block}
 .demo span{color:#d9d4ce}
-.demo i{font-style:normal;background:var(--lime);color:#2D2D2D;border-radius:14px;padding:10px 18px;font-weight:700;white-space:nowrap}
+.demo i{font-style:normal;background:var(--lime);color:#0C5235;border-radius:14px;padding:10px 18px;font-weight:700;white-space:nowrap}
 .foot{display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap;color:var(--mute);font-size:14px}
-.foot a{color:#F8F5F2}
+.foot a{color:#FFFFFF}
 @media(max-width:620px){.apps{grid-template-columns:minmax(0,1fr)}.app{grid-template-columns:auto minmax(0,1fr);align-items:center}.app img{width:72px;height:72px;border-radius:18px;grid-row:span 2}.app ul{display:none}.app .go{grid-column:1/-1}}
 </style>
 </head>

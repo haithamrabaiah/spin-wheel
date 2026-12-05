@@ -75,7 +75,7 @@ for app, cfg in APPS.items():
     <string name="custom_url_scheme">com.qcar.{app}</string>
     <string name="capacitor_background_geolocation_notification_channel_name">الاتصال بالخلفية</string>
     <string name="capacitor_background_geolocation_notification_icon">drawable/ic_stat_q</string>
-    <string name="capacitor_background_geolocation_notification_color">#2D2D2D</string>
+    <string name="capacitor_background_geolocation_notification_color">#0C5235</string>
 </resources>
 '''
         write(f'{res}/values/strings.xml', strings)

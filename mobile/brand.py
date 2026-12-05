@@ -5,8 +5,8 @@ import numpy as np
 from PIL import Image, ImageDraw, ImageFont
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-CHARCOAL = (45, 45, 45)     # #2D2D2D
-IVORY = (248, 245, 242)     # #F8F5F2
+CHARCOAL = (12, 82, 53)     # #0C5235
+IVORY = (255, 255, 255)     # #FFFFFF
 SERIF = '/usr/share/fonts/truetype/dejavu/DejaVuSerif-Bold.ttf'
 SANS = '/usr/share/fonts/opentype/inter/Inter-Bold.otf'
 _MASKS = {}
@@ -55,7 +55,7 @@ def compose(size, bg, fg, scale=1.0, transparent=False, round_=False, short=Fals
     return out
 
 # ألوان كل تطبيق: الراكب فحمي وكتابة عاجية، الكابتن عكسه، الإدارة فحمي أغمق
-THEMES = {'rider': (CHARCOAL, IVORY), 'captain': (IVORY, CHARCOAL), 'admin': ((30, 30, 30), IVORY)}
+THEMES = {'rider': (CHARCOAL, IVORY), 'captain': (IVORY, CHARCOAL), 'admin': ((9, 62, 40), IVORY)}
 
 if __name__ == '__main__':
     out = os.path.join(HERE, '..', 'ride-app', 'icons')

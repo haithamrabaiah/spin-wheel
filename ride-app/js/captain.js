@@ -92,7 +92,7 @@ const Captain = {
     DB.data.zones.filter(z => z.active).forEach(z => { if (!m.cc['z' + z.id]) m.circle('z' + z.id, z, z.radius); });
     // دائرة نطاق الطلبات حول الكابتن
     const showRad = me.online && !tr && me.loc && this.st.tab === 'home', rk = showRad ? [me.loc.lat.toFixed(4), me.loc.lng.toFixed(4), this.radius(me)].join(',') : '';
-    if (rk !== this.rk) { this.rk = rk; m.circle('rad', showRad ? me.loc : null, this.radius(me), '#2D2D2D'); }
+    if (rk !== this.rk) { this.rk = rk; m.circle('rad', showRad ? me.loc : null, this.radius(me), '#0C5235'); }
   },
   setRadius(me, d) { const v = Math.min(10, Math.max(1, Math.round((this.radius(me) + d) * 2) / 2)); DB.tx(db => { db.users.find(u => u.id === me.id).radiusKm = v; }); this.st.sig = ''; this.render(true); },
   async advance(t) {
