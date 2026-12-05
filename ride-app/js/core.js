@@ -1,6 +1,6 @@
-/* ===== QCAR: الأساسيات المشتركة (بيانات، أجرة، أدوات واجهة) ===== */
+/* ===== BOB CAR: الأساسيات المشتركة (بيانات، أجرة، أدوات واجهة) ===== */
 const APP = window.APP || 'all'; // rider | captain | admin
-const APP_NAME = { rider: 'QCAR', captain: 'QCAR كابتن', admin: 'QCAR الإدارة' }[APP] || 'QCAR';
+const APP_NAME = { rider: 'BOB CAR', captain: 'BOB CAR كابتن', admin: 'BOB CAR الإدارة' }[APP] || 'BOB CAR';
 const $ = (s, r = document) => r.querySelector(s);
 const $$ = (s, r = document) => [...r.querySelectorAll(s)];
 const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -91,7 +91,14 @@ const DB = {
   load() { try { this.data = JSON.parse(LS.get(this.key)); } catch (e) { this.data = null; } if (!this.data || !this.data.users) { this.data = seed(); this.save(); } else if (this.migrate(this.data)) this.save(); return this.data; },
   /* تحديث البيانات المحفوظة من نسخة سابقة للتسعيرة والمحفظة الجديدة (بدون لمس الأرصدة أو الرحلات السابقة) */
   migrate(d) {
-    const s = d.settings; if (s.includedKm != null) return false;
+    const s = d.settings;
+    if (!d.brandBob) { // تغيير الاسم لـ BOB CAR بدون حذف أي بيانات
+      d.brandBob = 1; const fix = v => typeof v === 'string' ? v.replace(/QCAR/g, 'BOB CAR').replace(/كيو ?كار/g, 'بوب كار') : v;
+      if (s.autoN) { s.autoN.mktTitle = fix(s.autoN.mktTitle); s.autoN.mktBody = fix(s.autoN.mktBody); }
+      (d.notifs || []).forEach(n => { n.title = fix(n.title); n.body = fix(n.body); });
+      if (s.includedKm != null) return true;
+    }
+    if (s.includedKm != null) return false;
     Object.assign(s, { includedKm: 3, includedFare: 1, extraPerKm: 1 / 3, walletPerTrip: 0.25, signupWallet: 10, riderCancelFee: 0, welcomeDiscount: 0, demoCaptains: false, routeUrl: s.routeUrl || 'https://router.project-osrm.org' });
     (d.zones || []).forEach(z => { z.active = false; });
     return true;
@@ -104,7 +111,7 @@ const DB = {
 const U = id => DB.data.users.find(u => u.id === id);
 const byPhone = (p, role) => DB.data.users.find(u => u.phone === normPhone(p) && (!role || u.role === role));
 const S = () => DB.data.settings;
-const AUTO_N = () => Object.assign({ capRemind: true, capEvery: 15, riderMkt: true, mktTitle: 'QCAR 🚕', mktBody: 'كيو كار أوفر لجيبتك! اطلب مشوارك ووفر مع كل رحلة.', mktTimes: '18:00', mktTarget: 'all' }, S().autoN || {});
+const AUTO_N = () => Object.assign({ capRemind: true, capEvery: 15, riderMkt: true, mktTitle: 'BOB CAR 🚕', mktBody: 'بوب كار أوفر لجيبتك! اطلب مشوارك ووفر مع كل رحلة.', mktTimes: '18:00', mktTarget: 'all' }, S().autoN || {});
 const isOnline = u => u && u.role === 'captain' && u.status === 'active' && u.online && (u.bot ? !!(DB.data.settings.demoCaptains) : now() - (u.lastSeen || 0) < 20000);
 // موقع الكابتن "مباشر" فقط إذا وصل من GPS خلال آخر دقيقة
 const locFresh = (at, ms = 60000) => !!at && now() - at < ms;
@@ -191,7 +198,7 @@ function fareRows(f, cancelled, role = 'admin', trip = null) {
     rows.push([`أجرة الرحلة${f.km ? ` (${(+f.km).toFixed(2)} كم)` : ''}`, JOD(f.fare)]);
     if (f.surge > 0) rows.push([`رسوم الازدحام (${esc(f.zone || '')})`, '+' + JOD(f.surge)]);
     if (f.discount > 0) rows.push([`الخصم${f.promo ? ` (${esc(f.promo)})` : ''}`, '-' + JOD(f.discount), 'lime']);
-    if (f.wallet > 0) rows.push([role === 'captain' ? 'من محفظة الراكب (لمحفظتك)' : 'من محفظة QCAR', '-' + JOD(f.wallet), 'lime']);
+    if (f.wallet > 0) rows.push([role === 'captain' ? 'من محفظة الراكب (لمحفظتك)' : 'من محفظة BOB CAR', '-' + JOD(f.wallet), 'lime']);
   } else { // رحلات قديمة بالنظام السابق
     rows.push(['الأجرة الأساسية', JOD(f.base || 0)], ['أجرة المسافة', JOD(f.dist || 0)]);
     if (f.minAdj > 0) rows.push(['تعديل الحد الأدنى', '+' + JOD(f.minAdj)]);
@@ -200,7 +207,7 @@ function fareRows(f, cancelled, role = 'admin', trip = null) {
   if (cancelled || f.cancelFee > 0) rows.push(['رسوم الإلغاء', JOD(f.cancelFee || 0)]);
   let tot = cancelled ? [`الإجمالي`, JOD(f.total)] : f.v === 2 ? [role === 'captain' ? 'اجمع من الراكب نقداً' : 'المطلوب نقداً', JOD(f.cash)] : ['الإجمالي', JOD(f.total)];
   let extra = '';
-  if (role === 'admin' && trip && trip.commission != null) extra = `<div class="fr"><span>عمولة QCAR (${Math.round((trip.commissionRate ?? 0.07) * 100)}%)</span><b class="num">${JOD(trip.commission)}</b></div><div class="fr"><span>مستحقات الكابتن</span><b class="num">${JOD(trip.captainNet)}</b></div>`;
+  if (role === 'admin' && trip && trip.commission != null) extra = `<div class="fr"><span>عمولة BOB CAR (${Math.round((trip.commissionRate ?? 0.07) * 100)}%)</span><b class="num">${JOD(trip.commission)}</b></div><div class="fr"><span>مستحقات الكابتن</span><b class="num">${JOD(trip.captainNet)}</b></div>`;
   return `<div class="card fare"><div class="mute sm">تفاصيل الأجرة</div>${rows.map(r => `<div class="fr ${r[2] || ''}"><span>${r[0]}</span><b class="num">${r[1]}</b></div>`).join('')}<div class="fr tot"><span>${tot[0]}</span><b class="num">${tot[1]}</b></div>${extra}</div>`;
 }
 const STATUS = { searching: ['بحث عن كابتن', 'warn'], accepted: ['في الطريق للراكب', 'live'], arrived: ['الكابتن وصل', 'live'], ongoing: ['جارية', 'live'], completed: ['مكتملة', 'ok'], cancelled: ['ملغاة', 'bad'] };
@@ -265,7 +272,7 @@ function readImage(file, max = 360) {
 /* ---------- البيانات التجريبية ---------- */
 function seed() {
   const t = now();
-  const settings = { includedKm: 3, includedFare: 1, extraPerKm: 1 / 3, walletPerTrip: 0.25, signupWallet: 10, perMin: 0, minFare: 1.0, commission: 0.07, radiusKm: 4, captainCancelFee: 0.5, riderCancelFee: 0, welcomeDiscount: 0, topupLimit: 5, maxWallet: 200, minCaptainBalance: -3, demoCaptains: false, autoN: { capRemind: true, capEvery: 15, riderMkt: true, mktTitle: 'QCAR 🚕', mktBody: 'كيو كار أوفر لجيبتك! اطلب مشوارك ووفر مع كل رحلة.', mktTimes: '18:00', mktTarget: 'all' }, routeUrl: 'https://router.project-osrm.org', pointsPerJod: 10, pointValue: 0.01, minRedeem: 100, otpBalance: null, mapsKey: '', serviceName: 'ستاندرد' };
+  const settings = { includedKm: 3, includedFare: 1, extraPerKm: 1 / 3, walletPerTrip: 0.25, signupWallet: 10, perMin: 0, minFare: 1.0, commission: 0.07, radiusKm: 4, captainCancelFee: 0.5, riderCancelFee: 0, welcomeDiscount: 0, topupLimit: 5, maxWallet: 200, minCaptainBalance: -3, demoCaptains: false, autoN: { capRemind: true, capEvery: 15, riderMkt: true, mktTitle: 'BOB CAR 🚕', mktBody: 'بوب كار أوفر لجيبتك! اطلب مشوارك ووفر مع كل رحلة.', mktTimes: '18:00', mktTarget: 'all' }, routeUrl: 'https://router.project-osrm.org', pointsPerJod: 10, pointValue: 0.01, minRedeem: 100, otpBalance: null, mapsKey: '', serviceName: 'ستاندرد' };
   const users = [
     { id: 'adm1', role: 'admin', name: 'المدير العام', phone: '0790000000', pass: '123456', status: 'active', perms: 'all', createdAt: t - 40 * DAY },
     { id: 'r1', role: 'rider', name: 'عبدالله', phone: '0791111111', pass: '123456', status: 'active', wallet: 10, walletOn: true, points: 2400, rating: 4.9, createdAt: t - 20 * DAY },
@@ -299,7 +306,7 @@ function seed() {
   db.resets = [{ id: uid(), phone: '0786969543', role: 'captain', at: t - 3 * 36e5, status: 'pending' }, { id: uid(), phone: '0798554094', role: 'captain', at: t - 9 * 36e5, status: 'done', by: 'المدير العام', doneAt: t - 8 * 36e5 }, { id: uid(), phone: '0791111111', role: 'rider', at: t - 30 * 36e5, status: 'done', by: 'المدير العام', doneAt: t - 29 * 36e5 }];
   db.inbox = [{ id: uid(), userId: 'rr1', text: 'نسيت شنطة بالسيارة برحلة أمس، كيف بقدر أتواصل مع الكابتن؟', at: t - 2 * 36e5, read: false }, { id: uid(), userId: 'b2', text: 'بدي أعدل رقم لوحة السيارة لو سمحت', at: t - 7 * 36e5, read: true, reply: 'أهلاً، تم تعديل الرقم.' }];
   db.topups = [{ id: uid(), userId: 'b3', amount: 5, method: 'كليك CliQ', ref: 'CLQ-88213', at: t - 36e5, status: 'pending' }];
-  db.notifs = [{ id: uid(), target: 'all', title: 'أهلاً بكم في QCAR', body: 'استخدم الكود WELCOME لخصم نصف دينار على رحلتك.', at: t - 2 * DAY }];
+  db.notifs = [{ id: uid(), target: 'all', title: 'أهلاً بكم في BOB CAR', body: 'استخدم الكود WELCOME لخصم نصف دينار على رحلتك.', at: t - 2 * DAY }];
   db.tx = [{ id: uid(), userId: 'r1', amount: 5, note: 'شحن رصيد', by: 'المدير العام', at: t - 3 * DAY }];
   DB.data = null;
   return db;

@@ -207,7 +207,7 @@ class MapView {
   }
   gIcon(m) {
     const k = m.kind;
-    if (k === 'car' || k === 'carIdle') return { path: CAR_PATH, fillColor: k === 'car' ? '#e4ff1a' : '#f4f4f4', fillOpacity: 1, strokeColor: '#0b0b0b', strokeWeight: 1.6, scale: 1.25, rotation: m.cur.h || 0, anchor: new google.maps.Point(0, 0) };
+    if (k === 'car' || k === 'carIdle') return { path: CAR_PATH, fillColor: k === 'car' ? '#2D2D2D' : '#f4f4f4', fillOpacity: 1, strokeColor: '#0b0b0b', strokeWeight: 1.6, scale: 1.25, rotation: m.cur.h || 0, anchor: new google.maps.Point(0, 0) };
     if (k === 'drop') return { path: PIN_PATH, fillColor: '#ff5a5a', fillOpacity: 1, strokeColor: '#fff', strokeWeight: 2, scale: 1.2, anchor: new google.maps.Point(0, 0) };
     if (k === 'pickup') return { path: PIN_PATH, fillColor: '#2ecc8f', fillOpacity: 1, strokeColor: '#fff', strokeWeight: 2, scale: 1.2, anchor: new google.maps.Point(0, 0) };
     return { path: google.maps.SymbolPath.CIRCLE, fillColor: k === 'me' ? '#111' : '#5b9dff', fillOpacity: 1, strokeColor: '#fff', strokeWeight: 3, scale: 8 };
@@ -244,7 +244,7 @@ class MapView {
     mm.addSource(src, { type: 'geojson', data: { type: 'Feature', geometry: { type: 'LineString', coordinates: coords } } });
     if (style === 'route') {
       mm.addLayer({ id: src + '-a', type: 'line', source: src, layout: { 'line-join': 'round', 'line-cap': 'round' }, paint: { 'line-color': '#0b0b0b', 'line-width': 8, 'line-opacity': .92 } });
-      mm.addLayer({ id: src + '-b', type: 'line', source: src, layout: { 'line-join': 'round', 'line-cap': 'round' }, paint: { 'line-color': '#e4ff1a', 'line-width': 3.5, 'line-dasharray': [1, 1.6] } });
+      mm.addLayer({ id: src + '-b', type: 'line', source: src, layout: { 'line-join': 'round', 'line-cap': 'round' }, paint: { 'line-color': '#F8F5F2', 'line-width': 3.5, 'line-dasharray': [1, 1.6] } });
       this.ln[id] = { ml: [src + '-a', src + '-b'], src };
     } else {
       mm.addLayer({ id: src + '-a', type: 'line', source: src, layout: { 'line-join': 'round', 'line-cap': 'round' }, paint: { 'line-color': '#5b6470', 'line-width': 4, 'line-opacity': .8 } });
@@ -337,7 +337,7 @@ class MapView {
   }
   static mkSvg(k, label) {
     const car = c => `<g class="rot"><path d="${CAR_PATH}" fill="${c}" stroke="#0b0b0b" stroke-width="1.6"/><rect x="-5" y="-6" width="10" height="5" rx="1.5" fill="#0b0b0b" opacity=".55"/></g>`;
-    if (k === 'car') return `<circle r="20" fill="#e4ff1a" opacity=".22"/>${car('#e4ff1a')}`;
+    if (k === 'car') return `<circle r="20" fill="#2D2D2D" opacity=".18"/>${car('#2D2D2D')}`;
     if (k === 'carIdle') return car('#f4f4f4');
     // أسهم الكباتن بلوحة الإدارة: أخضر متاح، برتقالي في رحلة
     if (k === 'carA' || k === 'carB') { const c = k === 'carA' ? '#1e8e3e' : '#f57c00'; return `<circle r="19" fill="#000" opacity=".18" cy="2"/><circle r="17" fill="${c}" stroke="#fff" stroke-width="3"/><g class="rot"><path d="M0,-9 L7.5,7.5 L0,3.5 L-7.5,7.5 Z" fill="#fff"/></g>`; }
@@ -354,12 +354,12 @@ class MapView {
     if (this.mm) { if (this.mmReady) this.mLine(id, path, style); return; }
     if (this.lm) {
       const ll2 = path.map(p => [p.lat, p.lng]);
-      this.ln[id] = style === 'route' ? [L.polyline(ll2, { color: '#0b0b0b', weight: 8, opacity: .9, interactive: false }).addTo(this.lm), L.polyline(ll2, { color: '#e4ff1a', weight: 4, dashArray: '1 10', lineCap: 'round', interactive: false }).addTo(this.lm)]
+      this.ln[id] = style === 'route' ? [L.polyline(ll2, { color: '#0b0b0b', weight: 8, opacity: .9, interactive: false }).addTo(this.lm), L.polyline(ll2, { color: '#F8F5F2', weight: 4, dashArray: '1 10', lineCap: 'round', interactive: false }).addTo(this.lm)]
         : [L.polyline(ll2, { color: '#5b6470', weight: 4, opacity: .8, interactive: false }).addTo(this.lm)];
       return;
     }
     if (this.gm) {
-      const segs = style === 'route' ? [new google.maps.Polyline({ map: this.gm, path, strokeColor: '#0b0b0b', strokeWeight: 7, strokeOpacity: .9 }), new google.maps.Polyline({ map: this.gm, path, strokeOpacity: 0, icons: [{ icon: { path: google.maps.SymbolPath.CIRCLE, fillColor: '#e4ff1a', fillOpacity: 1, strokeWeight: 0, scale: 2.6 }, offset: '0', repeat: '12px' }] })]
+      const segs = style === 'route' ? [new google.maps.Polyline({ map: this.gm, path, strokeColor: '#0b0b0b', strokeWeight: 7, strokeOpacity: .9 }), new google.maps.Polyline({ map: this.gm, path, strokeOpacity: 0, icons: [{ icon: { path: google.maps.SymbolPath.CIRCLE, fillColor: '#F8F5F2', fillOpacity: 1, strokeWeight: 0, scale: 2.6 }, offset: '0', repeat: '12px' }] })]
         : [new google.maps.Polyline({ map: this.gm, path, strokeColor: '#5b6470', strokeWeight: 4, strokeOpacity: .8, icons: [] })];
       this.ln[id] = segs;
     } else {

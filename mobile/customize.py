@@ -1,33 +1,33 @@
-"""تخصيص مشاريع Android و iOS لتطبيقي QCAR (الراكب والكابتن):
+"""تخصيص مشاريع Android و iOS لتطبيقي BOB CAR (الراكب والكابتن):
 الأيقونات، شاشة البداية، أصوات الإشعارات (رنّة الكابتن)، الاسم، والصلاحيات.
 التشغيل: python3 customize.py   (بعد npx cap add android/ios)"""
 import os, re, json, wave, glob
 import numpy as np
 from PIL import Image, ImageDraw, ImageFont
-import brand  # شعار QCAR الرسمي
+import brand  # شعار BOB CAR الرسمي
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 FONT = '/usr/share/fonts/opentype/inter/Inter-ExtraBold.otf'
 LIME, BLACK, WHITE = (228, 255, 26), (0, 0, 0), (255, 255, 255)
 APPS = {
-    'rider':   {'name': 'QCAR',       'bg': brand.LOGO_LIME, 'fg': brand.INK, 'label': ''},
-    'captain': {'name': 'QCAR كابتن', 'bg': brand.INK, 'fg': brand.LOGO_LIME, 'label': ''},
+    'rider':   {'name': 'BOB CAR',       'bg': brand.CHARCOAL, 'fg': brand.IVORY, 'label': ''},
+    'captain': {'name': 'BOB CAR كابتن', 'bg': brand.IVORY, 'fg': brand.CHARCOAL, 'label': ''},
 }
 
 def font(sz): return ImageFont.truetype(FONT, int(sz))
 
 def q_icon(size, bg, fg, label='', scale=1.0, transparent=False, round_=False):
-    """أيقونة من شعار QCAR الرسمي (brand.py)."""
+    """أيقونة من شعار BOB CAR الرسمي (brand.py)."""
     return brand.compose(size, bg, fg, scale=scale, transparent=transparent, round_=round_)
 
 def splash(w, h, cfg):
-    im = Image.new('RGB', (w, h), (0, 0, 0)); s = int(min(w, h) * .34)
+    im = Image.new('RGB', (w, h), brand.CHARCOAL); s = int(min(w, h) * .34)
     ic = brand.compose(s, cfg['bg'], cfg['fg']).convert('RGB')
     m = Image.new('L', (s, s), 0); ImageDraw.Draw(m).rounded_rectangle([0, 0, s - 1, s - 1], radius=int(s * .22), fill=255)
     im.paste(ic, ((w - s) // 2, (h - s) // 2), m); return im
 
 def stat_icon(size):  # أيقونة الإشعار الصغيرة: علامة الشعار بيضاء على شفاف
-    return brand.compose(size, (0, 0, 0), (255, 255, 255), scale=1.15, transparent=True)
+    return brand.compose(size, (0, 0, 0), (255, 255, 255), scale=1.0, transparent=True, short=True)
 
 # ---------- الأصوات ----------
 SR = 44100
@@ -75,7 +75,7 @@ for app, cfg in APPS.items():
     <string name="custom_url_scheme">com.qcar.{app}</string>
     <string name="capacitor_background_geolocation_notification_channel_name">الاتصال بالخلفية</string>
     <string name="capacitor_background_geolocation_notification_icon">drawable/ic_stat_q</string>
-    <string name="capacitor_background_geolocation_notification_color">#E4FF1A</string>
+    <string name="capacitor_background_geolocation_notification_color">#2D2D2D</string>
 </resources>
 '''
         write(f'{res}/values/strings.xml', strings)

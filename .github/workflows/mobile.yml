@@ -1,4 +1,4 @@
-name: QCAR mobile apps
+name: BOB CAR mobile apps
 
 on:
   push:
@@ -33,11 +33,11 @@ jobs:
       - name: Build APK
         working-directory: mobile/${{ matrix.app }}/android
         run: ./gradlew assembleDebug --no-daemon --stacktrace
-      - run: cp ${{ matrix.app }}/android/app/build/outputs/apk/debug/app-debug.apk QCAR-${{ matrix.app }}.apk
+      - run: cp ${{ matrix.app }}/android/app/build/outputs/apk/debug/app-debug.apk BOBCAR-${{ matrix.app }}.apk
       - uses: actions/upload-artifact@v4
         with:
-          name: QCAR-${{ matrix.app }}-android
-          path: mobile/QCAR-${{ matrix.app }}.apk
+          name: BOBCAR-${{ matrix.app }}-android
+          path: mobile/BOBCAR-${{ matrix.app }}.apk
 
   ios:
     name: iOS build check (${{ matrix.app }})

@@ -1,6 +1,6 @@
 {
- "name": "QCAR",
- "short_name": "QCAR",
+ "name": "BOB CAR",
+ "short_name": "BOB CAR",
  "description": "اطلب رحلتك بسهولة",
  "lang": "ar",
  "dir": "rtl",
@@ -9,8 +9,8 @@
  "scope": "./",
  "display": "standalone",
  "orientation": "portrait",
- "background_color": "#000000",
- "theme_color": "#000000",
+ "background_color": "#2D2D2D",
+ "theme_color": "#2D2D2D",
  "icons": [
   {
    "src": "icons/rider-192.png",
