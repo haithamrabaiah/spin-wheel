@@ -515,3 +515,34 @@ img.nb-ic{width:22px;height:22px;border-radius:6px;display:block;border:0}
 #acont>*{flex-shrink:0}
 .ftrow>div{display:grid;gap:1px}
 .lv,#livei{font-family:var(--f)!important;letter-spacing:0!important}
+/* شاشة الدخول المتحركة */
+#intro{position:fixed;inset:0;z-index:9999;background:#2D2D2D;overflow:hidden;cursor:pointer;transition:opacity .45s,transform .45s}
+#intro.out{opacity:0;transform:scale(1.06)}
+#intro>svg{position:absolute;inset:0;width:100%;height:100%;animation:izoom 3.4s ease-out both}
+@keyframes izoom{from{transform:scale(1.12)}to{transform:scale(1)}}
+#intro .ist{fill:#222}
+#intro .ib{fill:#333}
+#intro .ih{fill:#3d3d3d}
+#intro .irt,#intro .irg{fill:none;stroke:#F8F5F2;stroke-linecap:round;stroke-linejoin:round;stroke-dasharray:1;stroke-dashoffset:1;animation:idraw 1.5s .25s cubic-bezier(.6,.1,.3,1) forwards}
+#intro .irt{stroke-width:7}
+#intro .irg{stroke-width:16;opacity:.55}
+@keyframes idraw{to{stroke-dashoffset:0}}
+#intro .idot{fill:#2D2D2D;stroke:#F8F5F2;stroke-width:5}
+#intro .iend{opacity:0;animation:ifade .3s 1.65s forwards}
+#intro .ibadge rect{fill:#2D2D2D;stroke:#F8F5F2;stroke-width:2.5}
+#intro .ibadge text{fill:#F8F5F2;font:700 20px var(--f,sans-serif)}
+#intro .ibadge{opacity:0;animation:ifade .4s .7s forwards}
+#intro .ipin{transform:translateY(-160px);opacity:0;animation:idrop .7s 1.75s cubic-bezier(.3,1.6,.5,1) forwards}
+#intro .ipm{fill:#F8F5F2;filter:drop-shadow(0 0 10px rgba(248,245,242,.7))}
+#intro .iph{fill:#2D2D2D}
+@keyframes idrop{to{transform:none;opacity:1}}
+#intro .ish{fill:rgba(0,0,0,.45);opacity:0;animation:ifade .4s 2s forwards}
+#intro .iring{fill:none;stroke:#F8F5F2;stroke-width:2;opacity:0;transform-origin:center;transform-box:fill-box;animation:iring 1.4s 2.2s ease-out infinite}
+@keyframes iring{0%{opacity:.8;transform:scale(1)}100%{opacity:0;transform:scale(4)}}
+#intro .ipt{fill:#F8F5F2;font:700 22px var(--f,sans-serif);opacity:0;animation:ifade .5s 2.3s forwards}
+@keyframes ifade{to{opacity:1}}
+#intro .ibrand{position:absolute;left:0;right:0;bottom:calc(56px + env(safe-area-inset-bottom));text-align:center;color:#F8F5F2;opacity:0;animation:iup .6s 2.4s forwards}
+#intro .ibrand b{display:block;font:700 34px/1 Georgia,'DejaVu Serif',serif;letter-spacing:4px}
+#intro .ibrand span{display:block;margin-top:10px;font-size:14px;color:#bdb8b1}
+@keyframes iup{from{opacity:0;transform:translateY(14px)}to{opacity:1;transform:none}}
+@media (prefers-reduced-motion:reduce){#intro *{animation-duration:.01s!important;animation-delay:0s!important}}

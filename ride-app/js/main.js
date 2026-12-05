@@ -13,6 +13,7 @@ const App = {
   },
 };
 (async function boot() {
+  if (typeof Intro !== 'undefined') Intro.show();
   DB.load();
   App.tab = LS.get('qcar.tab.' + APP) || uid(); LS.set('qcar.tab.' + APP, App.tab);
   App.uid = LS.get(App.skey);
