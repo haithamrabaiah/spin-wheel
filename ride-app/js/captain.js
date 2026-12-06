@@ -59,7 +59,7 @@ const Captain = {
   },
   tripPanel(t, me) {
     const r = U(t.riderId);
-    if (t.status === 'completed') return `<div class="ph center"><div class="okc sm">${ic('check', 30, 2.6)}</div><h3>تم إنهاء الرحلة</h3><small class="mute">أجرة الرحلة</small><div class="price num">${JOD(t.fare.total)}</div><p class="mute">اجمع من الراكب نقداً <b class="num ink">${JOD(cashOf(t.fare))}</b>${t.fare.wallet > 0 ? ` • وأضيف ${JOD(t.fare.wallet)} من محفظة الراكب لمحفظتك` : ''}</p><button class="btn lime" data-a="seen">تم</button></div>`;
+    if (t.status === 'completed') return `<div class="ph center"><div class="okc sm">${ic('check', 30, 2.6)}</div><h3>تم إنهاء الرحلة</h3><small class="mute">اجمع من الراكب نقداً</small><div class="price num">${JOD(cashOf(t.fare))}</div><button class="btn lime" data-a="seen">تم</button></div>`;
     if (t.status === 'cancelled') return `<div class="ph center"><div class="okc sm bad">${ic('x', 30, 2.6)}</div><h3>ألغى ${t.cancelledBy === 'rider' ? 'الراكب' : 'النظام'} الرحلة</h3>${t.fare?.cancelFee ? `<p class="mute">تمت إضافة تعويض إلغاء إلى محفظتك.</p>` : ''}<button class="btn lime" data-a="seen">حسناً</button></div>`;
     const target = t.status === 'ongoing' ? (t.to || t.autoTo) : t.from;
     const title = { accepted: 'في الطريق إلى الراكب', arrived: 'بانتظار الراكب', ongoing: t.to ? 'في الطريق إلى الوجهة' : 'رحلة بدون وجهة • العداد يعمل' }[t.status];
