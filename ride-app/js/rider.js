@@ -1,7 +1,7 @@
 /* ===== تطبيق الراكب ===== */
 const autoPromo = me => { const p = DB.data.promos.find(x => x.userId === me.id && x.active && !(x.usedBy || []).includes(me.id) && (!x.maxUses || (x.used || 0) < x.maxUses) && (!x.expires || now() < x.expires)); return p ? p.code : ''; };
 const Rider = {
-  st: { tab: 'home', stage: 'home', from: null, to: null, pickFor: 'to', q: '', results: [], promo: '', pay: 'cash', route: null, sig: '' },
+  st: { tab: 'home', stage: 'home', from: null, to: null, pickFor: 'to', q: '', results: [], promo: '', pay: 'cash', route: null, sig: '', prefs: [] },
   mount(root) {
     this.root = root; const st = this.st; st.tab = 'home'; st.stage = 'home'; st.to = null;
     const me = App.me();
@@ -19,13 +19,13 @@ const Rider = {
   unmount() { this.map && this.map.destroy(); this.root.onclick = null; },
   active() { const me = App.me(); return DB.data.trips.find(t => t.riderId === me.id && (ACTIVE.includes(t.status) || (t.status === 'completed' && !t.rated) || (t.status === 'cancelled' && !t.seen && t.cancelledBy !== 'rider'))); },
   refresh() { this.render(); },
-  tick() { this.render(); },
+  tick() { const me = App.me(); if (me) Extras.remind(me); this.render(); },
   render(force) {
     const me = App.me(); if (!me) return; const st = this.st, t = this.active();
     const unread = DB.data.notifs.filter(n => (n.target === 'all' || n.target === 'riders' || n.target === me.id) && n.at > (me.notifSeen || 0)).length;
     const nb = $('#nb'); if (nb) { nb.hidden = !unread; nb.textContent = unread; }
     $('#hello').textContent = `اهلاً بعودتك، ${me.name}`;
-    const sig = [st.tab, st.stage, t?.id, t?.status, t?.captainId, st.to?.lat, st.from?.lat, st.pay, st.promo, st.route?.km, st.results.length, me.wallet, me.points, DB.data.rev % 1 && 0].join('|');
+    const sig = [st.tab, st.stage, t?.id, t?.status, t?.captainId, st.to?.lat, st.from?.lat, st.pay, st.promo, st.route?.km, st.results.length, st.prefs.join(), (me.favCaps || []).length, (me.routes || []).length, me.family?.phone, me.wallet, me.points, DB.data.rev % 1 && 0].join('|');
     this.drawMap(t);
     if (st.tab !== 'home') { if (this.spinning) return; if (force || sig !== st.sig) { st.sig = sig; this.page(); } return; }
     if (!force && sig === st.sig) { this.live(t); return; }
@@ -38,12 +38,14 @@ const Rider = {
     else P.innerHTML = this.homePanel(me);
     this.bind(t);
     this.live(t);
+    Extras.famAuto(t);
   },
   homePanel(me) {
     const s = S(), near = DB.data.users.filter(u => isOnline(u) && !busy(u.id) && u.loc).map(u => hav(u.loc, this.st.from)).sort((a, b) => a - b)[0];
     return `<h2 class="ttl">إلى أين تريد الذهاب يا ${esc(me.name)}؟</h2>
     <div class="card svc"><div class="row between"><b>${esc(s.serviceName)}</b>${ic('car', 26)}</div><div class="row gap mute sm">${ic('gift', 18)} نقاط: <b class="lime-t num">${me.points || 0}</b></div>
     <div class="tri sm3"><span class="chip2">${ic('clock', 17)} ${near != null ? etaMin(near * 1.3) + ' دقيقة' : 'لا يوجد'}</span><button class="chip2" data-a="openWallet">${ic('wallet', 17)} ${me.walletOn !== false && (me.wallet || 0) >= (s.walletPerTrip ?? .25) ? `<span class="num">${JOD(me.wallet)}</span>` : 'المحفظة مغلقة'}</button><button class="chip2 lime-t" data-a="openWheel">${ic('gift', 17)} ${me.points || 0}</button></div></div>
+    ${Extras.routesRow(me)}
     <div class="two btns"><button class="btn outline" data-a="where">${ic('pin', 20)} إلى أين</button><button class="btn lime" data-a="noDest">اطلب الآن بدون وجهة</button></div>`;
   },
   searchPanel() {
@@ -63,13 +65,15 @@ const Rider = {
     <div class="tri"><div class="card st">${ic('route', 20)}<small>المسافة</small><b class="num">${r.km.toFixed(1)} كم</b></div><div class="card st">${ic('clock', 20)}<small>المدة</small><b class="num">${r.mins} دقيقة</b></div><button class="card st" data-a="openWallet">${ic('wallet', 20)}<small>المحفظة</small><b>${f.wallet > 0 ? '-' + n3(f.wallet) : 'مغلقة'}</b></button></div>
     ${promo?.err ? `<div class="alert bad">${esc(promo.err)}</div>` : ''}
     ${fareRows(f, false, 'rider')}
+    ${Extras.prefsPick(st.prefs)}
     <p class="mute sm">السعر تقديري حسب المسافة، والمبلغ النهائي حسب المسافة الفعلية.${f.wallet > 0 ? ` بينخصم ${JOD(f.wallet)} من محفظتك.` : ''}</p>
-    <button class="btn lime big" data-a="request"><span>اطلب ${esc(S().serviceName)}</span><b class="num">${JOD(f.cash)}</b></button></div>`;
+    <button class="btn lime big" data-a="request"><span>اطلب ${esc(S().serviceName)}</span><b class="num">${JOD(f.cash)}</b></button>
+    <button class="lnk center-b" data-a="saveRoute">⭐ احفظه كمشوار ثابت</button></div>`;
   },
   tripPanel(t, me) {
     const c = U(t.captainId);
-    if (t.status === 'searching') return `<div class="ph center"><div class="radar"><i>${ic('car', 26, 2)}</i></div><h3>جاري البحث عن كابتن قريب…</h3><p class="mute">${esc(t.from.name)} ← ${t.to ? esc(t.to.name) : 'بدون وجهة'}</p><p class="mute sm num" id="lv"></p><button class="btn ghost red" data-a="cancel">إلغاء الطلب</button></div>`;
-    if (t.status === 'completed') return `<div class="ph"><div class="center"><div class="okc sm">${ic('check', 30, 2.6)}</div><h3>وصلت بالسلامة</h3><small class="mute">المبلغ الإجمالي</small><div class="price num">${JOD(cashOf(t.fare))}</div><p class="mute sm">ادفع للكابتن نقداً • كسبت ${Math.floor(t.fare.total * S().pointsPerJod)} نقطة</p></div>
+    if (t.status === 'searching') return `<div class="ph center"><div class="radar"><i>${ic('car', 26, 2)}</i></div><h3>جاري البحث عن كابتن قريب…</h3><p class="mute">${esc(t.from.name)} ← ${t.to ? esc(t.to.name) : 'بدون وجهة'}</p><p class="mute sm num" id="lv"></p>${Extras.favNear(me, t.from).length ? '<p class="favnote">❤️ بنبعت طلبك لكابتنك المفضل أول</p>' : ''}<button class="btn ghost red" data-a="cancel">إلغاء الطلب</button></div>`;
+    if (t.status === 'completed') return `<div class="ph"><div class="center"><div class="okc sm">${ic('check', 30, 2.6)}</div><h3>وصلت بالسلامة</h3><small class="mute">المبلغ الإجمالي</small><div class="price num">${JOD(cashOf(t.fare))}</div><p class="mute sm">ادفع للكابتن نقداً • كسبت ${Math.floor(t.fare.total * S().pointsPerJod)} نقطة</p></div>${Extras.famBtn(t, 'done')}${Extras.favBtn(me, t.captainId)}
       <p class="center mute">قيّم رحلتك مع ${esc(c?.name || 'الكابتن')}</p>${stars(5, this.st.rate || 0)}<button class="btn lime" data-a="rate">إرسال التقييم</button><button class="btn ghost" data-a="skipRate">تخطي</button></div>`;
     if (t.status === 'cancelled') return `<div class="ph center"><div class="okc sm bad">${ic('x', 30, 2.6)}</div><h3>تم إلغاء الرحلة</h3><p class="mute">${esc(t.cancelNote || (t.cancelledBy === 'captain' ? 'ألغى الكابتن الرحلة، يمكنك الطلب مجدداً.' : 'ألغيت من قبل ' + (t.cancelledBy === 'admin' ? 'الإدارة' : 'النظام')))}</p><button class="btn lime" data-a="seen">حسناً</button></div>`;
     const title = { accepted: 'الكابتن في الطريق إليك', arrived: 'الكابتن وصل، بانتظارك', ongoing: t.to?.open || !t.to ? 'رحلة بدون وجهة • العداد يعمل' : 'في الطريق إلى وجهتك' }[t.status];
@@ -77,6 +81,7 @@ const Rider = {
     <div class="row between plate-row"><span class="plate num">${esc(c?.car?.plate || '')}</span><span class="mute sm">رقم اللوحة</span></div>
     <div class="status">${title}</div><div class="row between"><span class="mute" id="lv"></span><b class="num" id="lv2"></b></div>
     <div class="card route"><div class="rp"><i class="dot lime"></i><div><small class="mute">الانطلاق</small><b>${esc(t.from.name)}</b></div></div><div class="rp"><i class="ico">${ic('pin', 18)}</i><div><small class="mute">الوجهة</small><b>${t.to ? esc(t.to.name) : 'بدون وجهة'}</b></div></div></div>
+    ${Extras.prefsView(t.prefs)}${Extras.famBtn(t, 'go')}
     <div class="two"><button class="btn ghost" data-a="share">${ic('share', 18)} مشاركة الرحلة</button>${t.status === 'ongoing' ? `<button class="btn ghost red" data-a="sos">طوارئ</button>` : `<button class="btn ghost red" data-a="cancel">إلغاء الرحلة</button>`}</div></div>`;
   },
   live(t) {
@@ -160,6 +165,7 @@ const Rider = {
       <div class="two"><button class="card st" data-a="openWallet"><small>رصيد المحفظة</small><b class="num ${me.wallet < 0 ? 'red-t' : ''}">${JOD(me.wallet || 0)}</b><span class="lnk">فتح المحفظة</span></button><div class="card st"><small>نقاط الولاء</small><b class="num lime-t">${me.points || 0}</b><button class="lnk" data-a="redeem" ${canRedeem ? '' : 'disabled'}>${canRedeem ? 'استبدال بـ ' + JOD(me.points * s.pointValue) : `تحتاج ${s.minRedeem} نقطة للاستبدال`}</button></div></div>
       <button class="card invb" data-a="invite">${ic('gift', 26)}<span><b>ادعُ صديق واكسب ${S().referPts ?? 200} نقطة</b><small>شارك كود الدعوة تبعك</small></span>${ic('chevL', 18)}</button>
       ${menuGroup('رحلاتي ومكافآتي', [['myTrips', 'history', 'رحلاتي'], ['openWheel', 'gift', 'دولاب الحظ'], ['myPrizes', 'star', 'جوائزي']])}
+      ${menuGroup('ميزات BOB CAR', [['favs', 'star', 'كباتني المفضلين'], ['routes', 'pin', 'مشاويري الثابتة'], ['family', 'wa', me.family?.phone ? `طمّن أهلك • ${esc(me.family.name)}` : 'طمّن أهلك']])}
       ${menuGroup('الحساب', [['editName', 'edit', 'تعديل الاسم'], ['pass', 'key', 'تغيير كلمة المرور'], ['invite', 'users', 'دعوة صديق']])}
       ${menuGroup('الإشعارات', [['notifs', 'inbox', 'الإشعارات'], ['notifOn', 'bell', 'تفعيل إشعارات الجهاز'], ['mktToggle', 'gift', me.mktOptIn === false ? 'تشغيل إشعارات العروض' : 'إيقاف إشعارات العروض']])}
       ${helpGroups()}${dangerGroup()}`;
@@ -169,6 +175,8 @@ const Rider = {
     const tb = e.target.closest('[data-tab]'); if (tb) { this.st.tab = tb.dataset.tab; $$('.tabbar button').forEach(b => b.classList.toggle('on', b === tb)); return this.render(true); }
     const tr = e.target.closest('[data-trip]'); if (tr) { const t = DB.data.trips.find(x => x.id === tr.dataset.trip); return sheet(tripDetails(t, { role: 'rider' }), { title: 'تفاصيل الرحلة' }); }
     const rs = e.target.closest('[data-res]'); if (rs) return this.choose(this.st.results[+rs.dataset.res]);
+    const pf = e.target.closest('[data-pref]'); if (pf) { const k = pf.dataset.pref, P = this.st.prefs; this.st.prefs = P.includes(k) ? P.filter(x => x !== k) : [...P, k]; return this.render(true); }
+    const rt = e.target.closest('[data-route]'); if (rt) return Extras.useRoute(rt.dataset.route);
     const b = e.target.closest('[data-a]'); if (!b || b.closest('#sheetM')) return;
     const a = b.dataset.a, st = this.st, me = App.me(), t = this.active();
     const A = {
@@ -203,6 +211,9 @@ const Rider = {
       topup: () => topupForm(me), support: () => supportForm(me), pass: () => passForm(me), editName: () => nameForm(me),
       redeem: async () => { const s = S(), v = r3(me.points * s.pointValue); if (await ask('استبدال النقاط', `سيتم تحويل ${me.points} نقطة إلى ${JOD(v)} في محفظتك.`, 'استبدال')) { DB.tx(db => { const u = db.users.find(x => x.id === me.id); u.wallet = r3((u.wallet || 0) + v); addTx(db, u.id, v, `استبدال ${u.points} نقطة`); u.points = 0; }); toast('تمت إضافة الرصيد', 'ok'); this.render(true); } },
       notifOn: () => Notify.enable(),
+      fav: () => { Extras.toggleFav(me, t?.captainId); this.render(true); },
+      famGo: () => openExt(Extras.famLink(t, 'go')), famDone: () => openExt(Extras.famLink(t, 'done')),
+      saveRoute: () => Extras.saveRoute(st), family: () => Extras.famForm(me), favs: () => Extras.favSheet(me), routes: () => Extras.routesSheet(me),
       logout: () => App.logout(),
     };
     if (A[a]) return A[a]();
@@ -226,8 +237,8 @@ const Rider = {
     const promo = promoFor(st.promo || autoPromo(me), me); if (promo?.err) return toast(promo.err, 'bad');
     const r = to ? st.route : null, km = r ? r.km : 0, mins = r ? r.mins : 0;
     const est = { ...calcFare({ km, from: st.from, promo, rider: me }), km, mins };
-    DB.tx(db => db.trips.unshift({ id: uid(), riderId: me.id, captainId: null, ownerTab: App.tab, from: { ...st.from }, to: to ? { name: to.name, lat: to.lat, lng: to.lng } : null, status: 'searching', pay: st.pay, promoId: promo?.id || null, est, fare: null, pin: String(1000 + Math.floor(Math.random() * 9000)), createdAt: now(), declined: [], chat: [] }));
-    st.stage = 'home'; this.render(true);
+    DB.tx(db => db.trips.unshift({ id: uid(), riderId: me.id, captainId: null, ownerTab: App.tab, from: { ...st.from }, to: to ? { name: to.name, lat: to.lat, lng: to.lng } : null, status: 'searching', pay: st.pay, promoId: promo?.id || null, est, prefs: [...st.prefs], fare: null, pin: String(1000 + Math.floor(Math.random() * 9000)), createdAt: now(), declined: [], chat: [] }));
+    st.stage = 'home'; st.prefs = []; this.render(true);
   },
 };
 

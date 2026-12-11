@@ -31,8 +31,9 @@ const Engine = {
       return false;
     }
     if (o) { trip.declined = [...(trip.declined || []), o.cid]; trip.rejN = (trip.rejN || 0) + 1; trip.offer = null; }
+    const fav = U(trip.riderId)?.favCaps || []; // الكابتن المفضل للراكب ياخذ الطلب أول
     const cands = DB.data.users.filter(u => isOnline(u) && !busy(u.id) && !(trip.declined || []).includes(u.id) && u.loc && hav(u.loc, trip.from) <= (u.radiusKm ?? s.radiusKm) && (u.wallet ?? 0) >= s.minCaptainBalance)
-      .sort((a, b) => (!!a.bot - !!b.bot) || hav(a.loc, trip.from) - hav(b.loc, trip.from));
+      .sort((a, b) => (!!a.bot - !!b.bot) || (fav.includes(b.id) - fav.includes(a.id)) || hav(a.loc, trip.from) - hav(b.loc, trip.from));
     const c = cands[0];
     if (!c) { if (trip.declined?.length) trip.declined = []; return !!o; }
     trip.offer = { cid: c.id, at: t + 2500 + Math.random() * 2500, exp: t + (c.bot ? 9000 : 20000) };

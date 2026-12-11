@@ -37,23 +37,25 @@ const Captain = {
     const onl = $('#onl'); if (onl) onl.className = 'onl ' + (me.online ? 'on' : ''); if (onl) onl.innerHTML = `<i></i>${me.online ? 'نشط' : 'غير نشط'}`;
     this.drawMap(t, o, me);
     const rb = $('#radbox'); if (rb) { rb.hidden = this.st.tab !== 'home' || !!o || !!(t && ACTIVE.includes(t.status)); $('#radv').textContent = this.radius(me).toFixed(1) + ' كم'; rb.style.bottom = (($('#panel')?.offsetHeight || 300) + 12) + 'px'; }
-    const sig = [st.tab, t?.id, t?.status, o?.id, me.online, me.wallet, DB.data.trips.length].join('|');
+    const sig = [st.tab, t?.id, t?.status, o?.id, me.online, me.wallet, DB.data.trips.length, me.goal, me.goalHit, Math.floor(Extras.onlineMins(me) / 60)].join('|');
     if (st.tab !== 'home') { if (force || sig !== st.sig) { st.sig = sig; this.page(me); } return; }
     if (!force && sig === st.sig) return this.live(t, o, me);
     st.sig = sig; $('#page').hidden = true; $('#panel').hidden = false;
     const P = $('#panel'), s = this.stats(me);
-    const statRow = `<div class="tri"><div class="card st"><small>أرباح اليوم</small><b class="num">${n3(s.earn)}</b></div><div class="card st"><small>رحلات اليوم</small><b class="num">${s.n}</b></div><div class="card st"><small>التقييم</small><b class="num">★ ${me.rating || 5}</b></div></div>`;
+    const statRow = `<div class="tri"><div class="card st"><small>أرباح اليوم</small><b class="num">${n3(s.earn)}</b></div><div class="card st"><small>رحلات اليوم</small><b class="num">${s.n}</b></div><div class="card st"><small>التقييم</small><b class="num">★ ${me.rating || 5}</b></div></div>${Extras.goalCard(me, s.earn)}`;
+    Extras.goalCheck(me, s.earn);
     if (o) {
       const pk = roadKm(me.loc, o.from);
       P.innerHTML = `<div class="ph req"><div class="row between"><h3>طلب رحلة جديد</h3><div class="ring" id="ring"><b class="num" id="cd"></b></div></div>
       <div class="two reqbtns"><button class="btn ghost big2" data-a="reject">${ic('x', 22, 2.4)} رفض</button><button class="btn lime big2" data-a="accept">${ic('check', 22, 2.6)} قبول</button></div>
       <div class="row gap"><div class="av">${esc(U(o.riderId)?.name[0] || '?')}</div><div><b>${esc(U(o.riderId)?.name || '')}</b><div class="mute sm">★ ${U(o.riderId)?.rating || 5} • دفع نقداً</div></div></div>
+      ${Extras.isFav(U(o.riderId) || {}, me.id) ? '<p class="favnote">❤️ أنت الكابتن المفضل لهالراكب</p>' : ''}${Extras.prefsView(o.prefs)}
       <div class="card route"><div class="rp"><i class="dot lime"></i><div><small class="mute">الانطلاق • ${pk.toFixed(1)} كم منك</small><b>${esc(o.from.name)}</b></div></div><div class="rp"><i class="ico">${ic('pin', 18)}</i><div><small class="mute">الوجهة${o.to ? ` • ${o.est.km.toFixed(1)} كم` : ''}</small><b>${o.to ? esc(o.to.name) : 'بدون وجهة (عداد)'}</b></div></div></div>
       <div class="row between"><span class="mute">الأجرة التقديرية</span><b class="num big lime-t">${o.to ? JOD(o.est.total) : 'حسب العداد'}</b></div>
       </div>`;
     } else if (t) P.innerHTML = this.tripPanel(t, me);
     else if (!me.online) P.innerHTML = `<div class="ph"><h2 class="ttl">أنت غير متصل</h2><p class="mute">اتصل لتبدأ باستقبال طلبات الركاب القريبين منك.</p>${statRow}${(me.wallet || 0) < S().minCaptainBalance ? `<div class="alert bad">رصيد محفظتك ${JOD(me.wallet)} أقل من الحد المسموح. اشحن المحفظة لاستقبال الطلبات.</div>` : ''}<button class="btn ghost big" data-a="toggle">${ic('power', 20)} اضغط لتصبح نشطاً</button></div>`;
-    else P.innerHTML = `<div class="ph"><button class="btn lime big activebtn" data-a="toggle" aria-label="أنت الآن نشط، اضغط لإيقاف الاستقبال"><span class="pulse-dot"></span> أنت الآن نشط</button><p class="mute sm center">بانتظار الطلبات ضمن <b class="num lime-t">${this.radius(me)} كم</b> حولك</p>${statRow}</div>`;
+    else P.innerHTML = `<div class="ph"><button class="btn lime big activebtn" data-a="toggle" aria-label="أنت الآن نشط، اضغط لإيقاف الاستقبال"><span class="pulse-dot"></span> أنت الآن نشط</button><p class="mute sm center">بانتظار الطلبات ضمن <b class="num lime-t">${this.radius(me)} كم</b> حولك</p>${Extras.restCard(me)}${statRow}</div>`;
     const sw = $('#swipe'); if (sw) swipe(sw, sw.dataset.label, () => this.advance(t));
     this.live(t, o, me);
   },
@@ -65,7 +67,7 @@ const Captain = {
     const title = { accepted: 'في الطريق إلى الراكب', arrived: 'بانتظار الراكب', ongoing: t.to ? 'في الطريق إلى الوجهة' : 'رحلة بدون وجهة • العداد يعمل' }[t.status];
     const lbl = { accepted: 'وصلت', arrived: 'ابدأ الرحلة', ongoing: 'إنهاء الرحلة' }[t.status];
     return `<div class="ph"><div class="row between"><div class="row gap"><div class="av lg">${esc((r?.name || '?')[0])}</div><div><b class="nm">${esc(r?.name || '')}</b><div class="mute num" id="lvk"></div></div></div><div class="row gap"><button class="icbtn round lime-t" data-a="call" aria-label="اتصال">${ic('phone', 22)}</button><button class="icbtn round" data-a="chat" aria-label="محادثة">${ic('msg', 22)}</button></div></div>
-    <div class="status">${title}</div>
+    <div class="status">${title}</div>${Extras.prefsView(t.prefs)}
     <div class="card row between"><span class="row gap">${ic('pin', 20)} <span class="ell">${t.status === 'ongoing' ? (t.to ? esc(t.to.name) : 'يحدد الراكب مكان النزول') : esc(t.from.name)}</span></span><b class="num lime-t" id="lv"></b></div>
     ${target ? `<a class="btn ghost" href="${gmapsLink(target)}" target="_blank" rel="noopener">${ic('nav', 18)} افتح في خرائط Google</a>` : ''}
     <div id="swipe" data-label="${lbl}"></div>
@@ -129,6 +131,7 @@ const Captain = {
       P.innerHTML = `<h1 class="pt">الإعدادات</h1><div class="card row gap"><div class="av lg">${esc(me.name[0])}</div><div class="grow"><b>${esc(me.name)}</b><div class="num mute">${esc(me.phone)}</div></div></div>
       <div class="card kv2"><div><small class="mute">السيارة</small><b>${esc(me.car?.model || '')}</b></div><div><small class="mute">اللون</small><b>${esc(me.car?.color || '')}</b></div><div><small class="mute">اللوحة</small><b class="num">${esc(me.car?.plate || '')}</b></div><div><small class="mute">التقييم</small><b class="num">★ ${me.rating || 5}</b></div></div>
       <button class="card invb" data-a="invite">${ic('gift', 26)}<span><b>ادعُ كابتن واكسب ${JOD(S().referJod ?? 1)}</b><small>بتنضاف لمحفظتك لما توافق الإدارة عليه</small></span>${ic('chevL', 18)}</button>
+      ${menuGroup('شغلي', [['goal', 'star', me.goal ? `هدف اليوم • ${JOD(me.goal)}` : 'هدف اليوم']])}
       ${menuGroup('الحساب', [['pass', 'key', 'تغيير كلمة المرور'], ['invite', 'users', 'دعوة كابتن']])}
       ${menuGroup('الإشعارات', [['notifs', 'inbox', 'الإشعارات'], ['notifOn', 'bell', 'تفعيل إشعارات الجهاز']])}
       ${helpGroups()}${dangerGroup()}`;
@@ -155,6 +158,7 @@ const Captain = {
       call: () => callInfo(U(t.riderId)), chat: () => chat(t, 'captain'),
       notifs: () => { const L = DB.data.notifs.filter(n => n.target === 'all' || n.target === 'captains' || n.target === me.id); sheet(L.map(n => `<div class="card nt"><b>${esc(n.title)}</b><p>${esc(n.body)}</p><small class="mute">${ago(n.at)}</small></div>`).join('') || '<div class="empty">لا توجد إشعارات</div>', { title: 'الإشعارات' }); DB.tx(db => { db.users.find(u => u.id === me.id).notifSeen = now(); }); },
       topup: () => topupForm(me), support: () => supportForm(me), pass: () => passForm(me), notifOn: () => Notify.enable(),
+      goal: () => Extras.goalForm(me),
       logout: () => { DB.tx(db => { const u = db.users.find(x => x.id === me.id); if (u.online) { u.online = false; const s = (u.sessions || [])[u.sessions.length - 1]; if (s && !s.end) s.end = now(); } }); App.logout(); },
     };
     if (A[b.dataset.a]) return A[b.dataset.a]();
