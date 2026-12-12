@@ -29,6 +29,217 @@ def splash(w, h, cfg):
 def stat_icon(size):  # أيقونة الإشعار الصغيرة: علامة الشعار بيضاء على شفاف
     return brand.compose(size, (0, 0, 0), (255, 255, 255), scale=1.0, transparent=True, short=True)
 
+
+# ---------- كود أصلي: العلامة المائية بشاشة التطبيقات المفتوحة + الأيقونة العائمة (أندرويد) ----------
+MAIN_ACTIVITY = """package PKG;
+
+import android.graphics.Color;
+import android.os.Bundle;
+import android.view.View;
+import android.view.ViewGroup;
+import android.widget.ImageView;
+import com.getcapacitor.BridgeActivity;
+
+public class MainActivity extends BridgeActivity {
+    private View cover;
+
+    @Override
+    public void onCreate(Bundle savedInstanceState) {
+        registerPlugin(BubblePlugin.class);
+        super.onCreate(savedInstanceState);
+    }
+
+    // لما يطلع المستخدم من التطبيق: شعار BOB CAR يغطي الشاشة (هو اللي بيبين بقائمة التطبيقات المفتوحة)
+    @Override
+    public void onPause() {
+        super.onPause();
+        if (cover == null) {
+            ImageView v = new ImageView(this);
+            v.setImageResource(R.drawable.splash);
+            v.setScaleType(ImageView.ScaleType.CENTER_CROP);
+            v.setBackgroundColor(Color.WHITE);
+            ((ViewGroup) getWindow().getDecorView()).addView(v, new ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
+            cover = v;
+        }
+    }
+
+    @Override
+    public void onResume() {
+        super.onResume();
+        if (cover != null) {
+            ((ViewGroup) getWindow().getDecorView()).removeView(cover);
+            cover = null;
+        }
+        Bubble.hide(this);
+    }
+
+    // لما يروح على الشاشة الرئيسية: الأيقونة العائمة (إذا مفعّلة ومسموحة)
+    @Override
+    public void onStop() {
+        super.onStop();
+        Bubble.show(this);
+    }
+
+    @Override
+    public void onDestroy() {
+        Bubble.hide(this);
+        super.onDestroy();
+    }
+}
+"""
+
+BUBBLE = """package PKG;
+
+import android.content.Context;
+import android.content.Intent;
+import android.content.SharedPreferences;
+import android.graphics.PixelFormat;
+import android.os.Build;
+import android.provider.Settings;
+import android.util.DisplayMetrics;
+import android.view.Gravity;
+import android.view.MotionEvent;
+import android.view.View;
+import android.view.WindowManager;
+import android.widget.ImageView;
+
+/** أيقونة BOB CAR العائمة فوق الشاشة الرئيسية والتطبيقات الثانية. كبسة بترجعك للتطبيق، وبتقدر تسحبها. */
+public final class Bubble {
+    private static View view;
+
+    private Bubble() {}
+
+    static boolean allowed(Context c) { return Build.VERSION.SDK_INT < 23 || Settings.canDrawOverlays(c); }
+
+    private static SharedPreferences prefs(Context c) { return c.getApplicationContext().getSharedPreferences("bobcar", Context.MODE_PRIVATE); }
+
+    static boolean enabled(Context c) { return prefs(c).getBoolean("bubble", false); }
+
+    static void setEnabled(Context c, boolean on) {
+        prefs(c).edit().putBoolean("bubble", on).apply();
+        if (!on) hide(c);
+    }
+
+    static void show(Context ctx) {
+        final Context c = ctx.getApplicationContext();
+        if (view != null || !enabled(c) || !allowed(c)) return;
+        final WindowManager wm = (WindowManager) c.getSystemService(Context.WINDOW_SERVICE);
+        if (wm == null) return;
+        final DisplayMetrics dm = c.getResources().getDisplayMetrics();
+        final float d = dm.density;
+        final int size = (int) (58 * d), pad = (int) (8 * d);
+        int type = Build.VERSION.SDK_INT >= 26 ? WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY : WindowManager.LayoutParams.TYPE_PHONE;
+        final WindowManager.LayoutParams lp = new WindowManager.LayoutParams(size, size, type,
+                WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE | WindowManager.LayoutParams.FLAG_LAYOUT_NO_LIMITS, PixelFormat.TRANSLUCENT);
+        lp.gravity = Gravity.TOP | Gravity.START;
+        lp.x = dm.widthPixels - size - pad;
+        lp.y = (int) (dm.heightPixels * 0.3f);
+        final ImageView iv = new ImageView(c);
+        iv.setImageResource(R.mipmap.ic_launcher_round);
+        iv.setScaleType(ImageView.ScaleType.FIT_CENTER);
+        iv.setContentDescription("BOB CAR");
+        iv.setOnTouchListener(new View.OnTouchListener() {
+            int sx, sy; float tx, ty; boolean moved;
+            @Override
+            public boolean onTouch(View v, MotionEvent e) {
+                switch (e.getActionMasked()) {
+                    case MotionEvent.ACTION_DOWN:
+                        sx = lp.x; sy = lp.y; tx = e.getRawX(); ty = e.getRawY(); moved = false;
+                        return true;
+                    case MotionEvent.ACTION_MOVE:
+                        int dx = (int) (e.getRawX() - tx), dy = (int) (e.getRawY() - ty);
+                        if (Math.abs(dx) + Math.abs(dy) > 12 * d) moved = true;
+                        lp.x = sx + dx; lp.y = sy + dy;
+                        try { wm.updateViewLayout(v, lp); } catch (Exception ignored) {}
+                        return true;
+                    case MotionEvent.ACTION_UP:
+                        if (!moved) {
+                            Intent open = c.getPackageManager().getLaunchIntentForPackage(c.getPackageName());
+                            if (open != null) {
+                                open.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_REORDER_TO_FRONT);
+                                c.startActivity(open);
+                            }
+                        } else {
+                            lp.x = lp.x + size / 2 < dm.widthPixels / 2 ? pad : dm.widthPixels - size - pad;
+                            try { wm.updateViewLayout(v, lp); } catch (Exception ignored) {}
+                        }
+                        return true;
+                    default:
+                        return false;
+                }
+            }
+        });
+        try { wm.addView(iv, lp); view = iv; } catch (Exception e) { view = null; }
+    }
+
+    static void hide(Context ctx) {
+        if (view == null) return;
+        WindowManager wm = (WindowManager) ctx.getApplicationContext().getSystemService(Context.WINDOW_SERVICE);
+        try { if (wm != null) wm.removeView(view); } catch (Exception ignored) {}
+        view = null;
+    }
+}
+"""
+
+BUBBLE_PLUGIN = """package PKG;
+
+import android.content.Intent;
+import android.net.Uri;
+import android.os.Build;
+import android.provider.Settings;
+import com.getcapacitor.JSObject;
+import com.getcapacitor.Plugin;
+import com.getcapacitor.PluginCall;
+import com.getcapacitor.PluginMethod;
+import com.getcapacitor.annotation.CapacitorPlugin;
+
+/** واجهة الأيقونة العائمة للتطبيق: Capacitor.Plugins.BobBubble */
+@CapacitorPlugin(name = "BobBubble")
+public class BubblePlugin extends Plugin {
+    @PluginMethod
+    public void status(PluginCall call) {
+        JSObject r = new JSObject();
+        r.put("allowed", Bubble.allowed(getContext()));
+        r.put("enabled", Bubble.enabled(getContext()));
+        call.resolve(r);
+    }
+
+    @PluginMethod
+    public void request(PluginCall call) {
+        if (!Bubble.allowed(getContext()) && Build.VERSION.SDK_INT >= 23) {
+            Intent i = new Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, Uri.parse("package:" + getContext().getPackageName()));
+            i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+            getContext().startActivity(i);
+        }
+        call.resolve();
+    }
+
+    @PluginMethod
+    public void setEnabled(PluginCall call) {
+        Bubble.setEnabled(getContext(), Boolean.TRUE.equals(call.getBoolean("on", true)));
+        call.resolve();
+    }
+}
+"""
+
+IOS_COVER = """
+    // لما يطلع المستخدم من التطبيق: شعار BOB CAR يغطي الشاشة (هو اللي بيبين بقائمة التطبيقات المفتوحة)
+    func sceneWillResignActive(_ scene: UIScene) {
+        guard let w = window, w.viewWithTag(9911) == nil else { return }
+        let cover = UIImageView(frame: w.bounds)
+        cover.image = UIImage(named: "Splash")
+        cover.contentMode = .scaleAspectFill
+        cover.backgroundColor = .white
+        cover.tag = 9911
+        cover.autoresizingMask = [.flexibleWidth, .flexibleHeight]
+        w.addSubview(cover)
+    }
+
+    func sceneDidBecomeActive(_ scene: UIScene) {
+        window?.viewWithTag(9911)?.removeFromSuperview()
+    }
+"""
+
 # ---------- الأصوات ----------
 SR = 44100
 def wav(path, sig):
@@ -117,4 +328,21 @@ for app, cfg in APPS.items():
             s = setkey(s, 'NSCameraUsageDescription', '<string>لتصوير الهوية وأوراق السيارة عند التسجيل</string>')
             s = setkey(s, 'NSPhotoLibraryUsageDescription', '<string>لاختيار صور الهوية وأوراق السيارة عند التسجيل</string>')
         open(pl, 'w').write(s)
+
+    # ===================== العلامة المائية والأيقونة العائمة =====================
+    jdir = os.path.join(root, f'android/app/src/main/java/com/qcar/{app}')
+    if os.path.isdir(jdir):
+        write(f'{jdir}/MainActivity.java', MAIN_ACTIVITY.replace('PKG', f'com.qcar.{app}'))
+        write(f'{jdir}/Bubble.java', BUBBLE.replace('PKG', f'com.qcar.{app}'))
+        write(f'{jdir}/BubblePlugin.java', BUBBLE_PLUGIN.replace('PKG', f'com.qcar.{app}'))
+        man = os.path.join(root, 'android/app/src/main/AndroidManifest.xml'); s2 = open(man).read()
+        line = '    <uses-permission android:name="android.permission.SYSTEM_ALERT_WINDOW" />'
+        if line not in s2: s2 = s2.replace('    <uses-permission android:name="android.permission.INTERNET" />', '    <uses-permission android:name="android.permission.INTERNET" />\n' + line)
+        open(man, 'w').write(s2)
+    sd = os.path.join(root, 'ios/App/App/SceneDelegate.swift')
+    if os.path.isfile(sd):
+        s2 = open(sd).read()
+        if 'sceneWillResignActive' not in s2:
+            s2 = s2.rstrip()[:-1].rstrip() + '\n' + IOS_COVER + '}\n'
+            open(sd, 'w').write(s2)
     print('customized', app)

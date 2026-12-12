@@ -121,3 +121,20 @@ const Extras = {
     return `<div class="alert rest">☕ صرلك <b class="num">${Math.floor(m / 60)}</b> ساعات شغّال بدون توقف. استراحة ربع ساعة بتفرق على تركيزك وسلامتك.</div>`;
   },
 };
+
+/* ---------- الأيقونة العائمة فوق الشاشة الرئيسية (تطبيق أندرويد) ---------- */
+const canBubble = () => !!(window.Native && Native.canBubble && Native.canBubble());
+Extras.bubbleSheet = async function () {
+  if (!canBubble()) return toast('الأيقونة العائمة بتشتغل بتطبيق الأندرويد', 'bad');
+  const st = await Native.bubbleStatus(), on = st.enabled && st.allowed;
+  const s = sheet(`<div class="center"><div class="okc sm">${ic('car', 30, 2)}</div></div>
+    <p>لما تطلع من التطبيق على الشاشة الرئيسية، بتضل أيقونة BOB CAR صغيرة عائمة على طرف الشاشة. كبسة عليها بترجعك للتطبيق فوراً، وبتقدر تسحبها لأي مكان.</p>
+    ${st.enabled && !st.allowed ? '<div class="alert bad">لازم تسمح لـ BOB CAR «بالظهور فوق التطبيقات الأخرى» من إعدادات الجوال.</div>' : ''}
+    <button class="btn ${on ? 'ghost' : 'lime'}" id="bbT">${on ? 'إيقاف الأيقونة العائمة' : st.enabled ? 'افتح إعدادات الإذن' : 'تشغيل الأيقونة العائمة'}</button>`, { title: 'الأيقونة العائمة' });
+  $('#bbT').onclick = async () => {
+    await Native.bubbleSet(!on); s.close();
+    toast(on ? 'تم إيقاف الأيقونة العائمة' : st.allowed ? 'تم التشغيل، بتطلع لما تروح للشاشة الرئيسية' : 'فعّل «الظهور فوق التطبيقات» لـ BOB CAR وارجع للتطبيق', on || st.allowed ? 'ok' : '');
+  };
+};
+sharedSettings.bubble = () => Extras.bubbleSheet();
+

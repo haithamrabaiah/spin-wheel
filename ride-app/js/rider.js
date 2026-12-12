@@ -165,7 +165,7 @@ const Rider = {
       <div class="two"><button class="card st" data-a="openWallet"><small>رصيد المحفظة</small><b class="num ${me.wallet < 0 ? 'red-t' : ''}">${JOD(me.wallet || 0)}</b><span class="lnk">فتح المحفظة</span></button><div class="card st"><small>نقاط الولاء</small><b class="num lime-t">${me.points || 0}</b><button class="lnk" data-a="redeem" ${canRedeem ? '' : 'disabled'}>${canRedeem ? 'استبدال بـ ' + JOD(me.points * s.pointValue) : `تحتاج ${s.minRedeem} نقطة للاستبدال`}</button></div></div>
       <button class="card invb" data-a="invite">${ic('gift', 26)}<span><b>ادعُ صديق واكسب ${S().referPts ?? 200} نقطة</b><small>شارك كود الدعوة تبعك</small></span>${ic('chevL', 18)}</button>
       ${menuGroup('رحلاتي ومكافآتي', [['myTrips', 'history', 'رحلاتي'], ['openWheel', 'gift', 'دولاب الحظ'], ['myPrizes', 'star', 'جوائزي']])}
-      ${menuGroup('ميزات BOB CAR', [['favs', 'star', 'كباتني المفضلين'], ['routes', 'pin', 'مشاويري الثابتة'], ['family', 'wa', me.family?.phone ? `طمّن أهلك • ${esc(me.family.name)}` : 'طمّن أهلك']])}
+      ${menuGroup('ميزات BOB CAR', [['favs', 'star', 'كباتني المفضلين'], ['routes', 'pin', 'مشاويري الثابتة'], ['family', 'wa', me.family?.phone ? `طمّن أهلك • ${esc(me.family.name)}` : 'طمّن أهلك'], ...(canBubble() ? [['bubble', 'car', 'الأيقونة العائمة']] : [])])}
       ${menuGroup('الحساب', [['editName', 'edit', 'تعديل الاسم'], ['pass', 'key', 'تغيير كلمة المرور'], ['invite', 'users', 'دعوة صديق']])}
       ${menuGroup('الإشعارات', [['notifs', 'inbox', 'الإشعارات'], ['notifOn', 'bell', 'تفعيل إشعارات الجهاز'], ['mktToggle', 'gift', me.mktOptIn === false ? 'تشغيل إشعارات العروض' : 'إيقاف إشعارات العروض']])}
       ${helpGroups()}${dangerGroup()}`;

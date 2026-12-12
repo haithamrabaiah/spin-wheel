@@ -22,6 +22,10 @@ const Native = {
     try { Capacitor.Plugins.App.addListener('appStateChange', s => { this.active = s.isActive; if (s.isActive) { this.cancelRing(); this.cancelCaptainReminders(); } else this.scheduleCaptainReminders(); }); } catch (e) { }
     this.cancelCaptainReminders(); setTimeout(() => this.syncMarketing(), 3000);
   },
+  /* الأيقونة العائمة (أندرويد): بتطلع فوق الشاشة الرئيسية لما تطلع من التطبيق */
+  canBubble() { return this.on && Capacitor.getPlatform() === 'android' && !!Capacitor.Plugins.BobBubble; },
+  async bubbleStatus() { try { return await Capacitor.Plugins.BobBubble.status(); } catch (e) { return { allowed: false, enabled: false }; } },
+  async bubbleSet(on) { try { await Capacitor.Plugins.BobBubble.setEnabled({ on }); if (on && !(await this.bubbleStatus()).allowed) await Capacitor.Plugins.BobBubble.request(); } catch (e) { } },
   async askNotif() { try { const r = await this.LN.requestPermissions(); return r.display; } catch (e) { return 'denied'; } },
   /* إشعار جهاز حقيقي: دائماً للرنّة، ولغيرها لما يكون التطبيق بالخلفية */
   notify(e) {
