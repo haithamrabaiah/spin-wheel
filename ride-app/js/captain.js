@@ -32,6 +32,7 @@ const Captain = {
   render(force) {
     const me = App.me(); if (!me) return; const st = this.st, t = this.trip(), o = this.offer();
     if (!o) Notify.stopRing();
+    if (window.Native && Native.bubbleOnline) Native.bubbleOnline(!!me.online); // النقطة الخضرا بالأيقونة العائمة
     const unread = DB.data.notifs.filter(n => (n.target === 'all' || n.target === 'captains' || n.target === me.id) && n.at > (me.notifSeen || 0)).length;
     const nb = $('#nb'); if (nb) { nb.hidden = !unread; nb.textContent = unread; }
     const onl = $('#onl'); if (onl) onl.className = 'onl ' + (me.online ? 'on' : ''); if (onl) onl.innerHTML = `<i></i>${me.online ? 'نشط' : 'غير نشط'}`;

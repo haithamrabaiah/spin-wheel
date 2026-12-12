@@ -26,6 +26,7 @@ const Native = {
   canBubble() { return this.on && Capacitor.getPlatform() === 'android' && !!Capacitor.Plugins.BobBubble; },
   async bubbleStatus() { try { return await Capacitor.Plugins.BobBubble.status(); } catch (e) { return { allowed: false, enabled: false }; } },
   async bubbleSet(on) { try { await Capacitor.Plugins.BobBubble.setEnabled({ on }); if (on && !(await this.bubbleStatus()).allowed) await Capacitor.Plugins.BobBubble.request(); } catch (e) { } },
+  bubbleOnline(on) { if (!this.canBubble() || this._bon === on) return; this._bon = on; Capacitor.Plugins.BobBubble.setOnline({ on }).catch(() => { }); },
   async askNotif() { try { const r = await this.LN.requestPermissions(); return r.display; } catch (e) { return 'denied'; } },
   /* إشعار جهاز حقيقي: دائماً للرنّة، ولغيرها لما يكون التطبيق بالخلفية */
   notify(e) {

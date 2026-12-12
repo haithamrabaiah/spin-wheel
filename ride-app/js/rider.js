@@ -22,6 +22,7 @@ const Rider = {
   tick() { const me = App.me(); if (me) Extras.remind(me); this.render(); },
   render(force) {
     const me = App.me(); if (!me) return; const st = this.st, t = this.active();
+    if (window.Native && Native.bubbleOnline) Native.bubbleOnline(!!(t && ACTIVE.includes(t.status))); // نقطة خضرا وقت الرحلة
     const unread = DB.data.notifs.filter(n => (n.target === 'all' || n.target === 'riders' || n.target === me.id) && n.at > (me.notifSeen || 0)).length;
     const nb = $('#nb'); if (nb) { nb.hidden = !unread; nb.textContent = unread; }
     $('#hello').textContent = `اهلاً بعودتك، ${me.name}`;

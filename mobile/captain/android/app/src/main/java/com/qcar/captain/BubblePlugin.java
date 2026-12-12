@@ -32,6 +32,12 @@ public class BubblePlugin extends Plugin {
     }
 
     @PluginMethod
+    public void setOnline(PluginCall call) {
+        Bubble.setOnline(getContext(), Boolean.TRUE.equals(call.getBoolean("on", false)));
+        call.resolve();
+    }
+
+    @PluginMethod
     public void setEnabled(PluginCall call) {
         Bubble.setEnabled(getContext(), Boolean.TRUE.equals(call.getBoolean("on", true)));
         call.resolve();
