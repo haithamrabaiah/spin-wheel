@@ -3,7 +3,7 @@ const PAGES = [
   ['stats', 'activity', 'الإحصائيات'], ['live', 'radio', 'الرحلات الجارية'], ['book', 'phone', 'حجز رحلة لراكب'], ['trips', 'car', 'جميع الرحلات'], ['captains', 'userCheck', 'إدارة الكباتن'], ['adduser', 'plus', 'تسجيل كابتن أو راكب'], ['riders', 'users', 'إدارة الركاب'],
   ['approvals', 'checkCircle', 'الموافقات'], ['fares', 'dollar', 'إعدادات الأجرة'], ['commissions', 'trend', 'العمولات والإيرادات'], ['loyalty', 'gift', 'نقاط الولاء'], ['zones', 'pin', 'مناطق الازدحام'], ['promos', 'ticket', 'أكواد الخصم'],
   ['sendcode', 'send', 'إرسال كود'], ['addbal', 'search', 'إضافة رصيد'], ['topups', 'wallet', 'شحن المحفظة'], ['bans', 'ban', 'حظر كابتن'], ['notifs', 'bell', 'الإشعارات'], ['autonotifs', 'clock', 'الإشعارات التلقائية'], ['wheel', 'gift', 'إدارة دولاب الحظ'],
-  ['test', 'flask', 'اختبار'], ['resets', 'key', 'استعادة كلمة المرور'], ['inbox', 'inbox', 'البريد الوارد'], ['roles', 'shield', 'الرتب والصلاحيات'], ['audit', 'history', 'سجل العمليات'],
+  ['test', 'flask', 'تجربة المشوار'], ['resets', 'key', 'استعادة كلمة المرور'], ['inbox', 'inbox', 'البريد الوارد'], ['roles', 'shield', 'الرتب والصلاحيات'], ['audit', 'history', 'سجل العمليات'],
 ];
 const LIVE_PAGES = ['stats', 'live', 'tripv', 'audit', 'captains', 'trips', 'approvals', 'topups', 'resets', 'inbox'];
 const fld = (label, id, val, unit = '', type = 'number', step = 'any') => `<label for="${id}">${label}</label><div class="inp unit">${unit ? `<span class="u">${unit}</span>` : ''}<input id="${id}" type="${type}" step="${step}" value="${esc(val ?? '')}" dir="ltr"></div>`;
@@ -321,7 +321,10 @@ const Admin = {
   },
   p_test() {
     const bots = DB.data.users.filter(u => u.bot);
-    return `<div class="card"><b>محاكاة الطلبات</b><p class="mute sm">أنشئ طلب رحلة من راكب عشوائي ليتم توزيعه على الكباتن المتصلين. يتولى هذا التبويب تشغيل الرحلة حتى تنتهي.</p><div class="two"><button class="btn lime" data-test="trip">طلب بوجهة</button><button class="btn ghost" data-test="tripNo">طلب بدون وجهة</button></div></div>
+    this.after = () => Sim.mount();
+    const maps = `<div class="card"><b>الخرائط</b><p class="mute sm">${Maps.google ? '<span class="green-t">● Google Maps محملة</span>' : Maps.mode === 'osm' ? '<span class="green-t">● OpenStreetMap تعمل</span> (مسارات OSRM وبحث Photon وعناوين Nominatim)' : 'تعمل الخريطة البديلة المرسومة.'}</p></div>`;
+    if (Cloud.on) return Sim.card() + maps; // مع السيرفر: ما في بيانات أو كباتن وهميين
+    return Sim.card() + `<div class="card"><b>محاكاة الطلبات</b><p class="mute sm">أنشئ طلب رحلة من راكب عشوائي ليتم توزيعه على الكباتن المتصلين. يتولى هذا التبويب تشغيل الرحلة حتى تنتهي.</p><div class="two"><button class="btn lime" data-test="trip">طلب بوجهة</button><button class="btn ghost" data-test="tripNo">طلب بدون وجهة</button></div></div>
     <div class="card"><b>الكباتن التجريبيون (وهميين)</b><p class="mute sm">${S().demoCaptains ? `<span class="red-t">● ظاهرين للركاب الآن</span> • ${bots.filter(isOnline).length} من ${bots.length} متصلين` : '<span class="green-t">● مخفيين</span>: الركاب بيشوفوا الكباتن الحقيقيين فقط (بمواقع GPS حقيقية)'}. شغّلهم بس للتجربة على جهاز واحد، وحركتهم محاكاة ومش حقيقية.</p><div class="two"><button class="btn ghost" data-test="botsOn">تشغيل الكل</button><button class="btn ghost" data-test="botsOff">إيقاف الكل</button></div></div>
     <div class="card"><b>الخرائط</b><p class="mute sm">${Maps.google ? '<span class="green-t">● Google Maps محملة</span>' : Maps.mode === 'osm' ? '<span class="green-t">● OpenStreetMap تعمل</span> (مسارات OSRM وبحث Photon وعناوين Nominatim)' : 'تعمل الخريطة البديلة المرسومة.'}</p></div>
     <div class="card"><b>البيانات</b><p class="mute sm">جميع البيانات محفوظة في هذا المتصفح (localStorage) ومشتركة بين التبويبات.</p><button class="btn red" data-test="reset">إعادة ضبط البيانات التجريبية</button></div>`;
@@ -350,6 +353,7 @@ const Admin = {
     const pts = [];
     if (this.mapMode === 'ops') this.mapOps(m, d, pts);
     else if (this.mapMode === 'trip') this.mapTrip(m, d);
+    else if (this.mapMode === 'sim') { /* صفحة التجربة بتتحكم بالخريطة لحالها */ }
     else if (this.mapMode === 'zones') { d.zones.forEach(z => m.circle('z' + z.id, z.active ? z : null, z.radius)); pts.push(...d.zones); }
     else {
       const caps = d.users.filter(u => isOnline(u) && u.loc); caps.forEach(c => { m.set('c' + c.id, c.loc, busy(c.id) ? 'car' : 'carIdle'); pts.push(c.loc); }); m.keep('c', caps.map(c => 'c' + c.id));
