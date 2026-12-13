@@ -115,6 +115,9 @@ const AUTO_N = () => Object.assign({ capRemind: true, capEvery: 15, riderMkt: tr
 const isOnline = u => u && u.role === 'captain' && u.status === 'active' && u.online && (u.bot ? !!(DB.data.settings.demoCaptains) : now() - (u.lastSeen || 0) < ((typeof Cloud !== 'undefined' && Cloud.on) ? 60000 : 20000));
 // موقع الكابتن "مباشر" فقط إذا وصل من GPS خلال آخر دقيقة
 const locFresh = (at, ms = 60000) => !!at && now() - at < ms;
+// الكابتن بيشتغل بس إذا رصيده أكثر من صفر (والشحن عن طريق الإدارة)
+const capCanWork = u => (u?.wallet || 0) > 0 && (u?.wallet || 0) >= DB.data.settings.minCaptainBalance;
+const NO_BAL = 'رصيدك صفر. ما بتقدر تستقبل طلبات قبل ما تشحن محفظتك عن طريق الإدارة.';
 const busy = cid => DB.data.trips.some(t => t.captainId === cid && ACTIVE.includes(t.status)) || !!((typeof Cloud !== 'undefined' && Cloud.on) && U(cid)?.onTrip);
 const addTx = (db, userId, amount, note, by = 'system') => db.tx.unshift({ id: uid(), userId, amount: r3(amount), note, by, at: now() });
 const notify = (db, target, title, body) => db.notifs.unshift({ id: uid(), target, title, body, at: now() });

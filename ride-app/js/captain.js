@@ -55,7 +55,7 @@ const Captain = {
       <div class="row between"><span class="mute">الأجرة التقديرية</span><b class="num big lime-t">${o.to ? JOD(o.est.total) : 'حسب العداد'}</b></div>
       </div>`;
     } else if (t) P.innerHTML = this.tripPanel(t, me);
-    else if (!me.online) P.innerHTML = `<div class="ph"><h2 class="ttl">أنت غير متصل</h2><p class="mute">اتصل لتبدأ باستقبال طلبات الركاب القريبين منك.</p>${statRow}${(me.wallet || 0) < S().minCaptainBalance ? `<div class="alert bad">رصيد محفظتك ${JOD(me.wallet)} أقل من الحد المسموح. اشحن المحفظة لاستقبال الطلبات.</div>` : ''}<button class="btn ghost big" data-a="toggle">${ic('power', 20)} اضغط لتصبح نشطاً</button></div>`;
+    else if (!me.online) P.innerHTML = `<div class="ph"><h2 class="ttl">أنت غير متصل</h2><p class="mute">اتصل لتبدأ باستقبال طلبات الركاب القريبين منك.</p>${statRow}${!capCanWork(me) ? `<div class="alert bad">رصيد محفظتك ${JOD(me.wallet || 0)}. ${NO_BAL}</div>` : ''}<button class="btn ghost big" data-a="toggle">${ic('power', 20)} اضغط لتصبح نشطاً</button></div>`;
     else P.innerHTML = `<div class="ph"><button class="btn lime big activebtn" data-a="toggle" aria-label="أنت الآن نشط، اضغط لإيقاف الاستقبال"><span class="pulse-dot"></span> أنت الآن نشط</button><p class="mute sm center">بانتظار الطلبات ضمن <b class="num lime-t">${this.radius(me)} كم</b> حولك</p>${Extras.restCard(me)}${statRow}</div>`;
     const sw = $('#swipe'); if (sw) swipe(sw, sw.dataset.label, () => this.advance(t));
     this.live(t, o, me);
@@ -125,7 +125,7 @@ const Captain = {
       P.innerHTML = `<h1 class="pt">رحلاتي</h1>${L.map(t => `<button class="card tripc" data-trip="${t.id}"><div class="row between"><span class="mute sm">${arDate(t.createdAt)}</span><b class="num lime-t">${JOD(t.status === 'completed' ? t.fare.total : 0)}</b></div><div class="row gap">${ic('pin', 18)}<span class="ell">${esc(t.from.name)} ← ${t.to ? esc(t.to.name) : 'بدون وجهة'}</span></div><span class="mute sm">${STATUS[t.status][0]}</span></button>`).join('') || `<div class="empty">${ic('history', 40)}<p>لا توجد رحلات بعد</p></div>`}`;
     } else if (st.tab === 'wallet') {
       const tx = DB.data.tx.filter(x => x.userId === me.id && !x.internal), s = this.stats(me);
-      P.innerHTML = `<h1 class="pt">المحفظة</h1><div class="card wallet"><small>الرصيد الحالي</small><b class="num ${me.wallet < 0 ? 'red-t' : ''}">${JOD(me.wallet || 0)}</b><span class="mute sm">الحد الأدنى للرصيد لاستقبال الطلبات ${JOD(S().minCaptainBalance)}.</span><button class="btn lime" data-a="topup">${ic('plus', 18)} طلب شحن</button></div>
+      P.innerHTML = `<h1 class="pt">المحفظة</h1><div class="card wallet"><small>الرصيد الحالي</small><b class="num ${me.wallet < 0 ? 'red-t' : ''}">${JOD(me.wallet || 0)}</b><span class="mute sm">لازم يكون رصيدك أكثر من صفر عشان تستقبل طلبات. الشحن عن طريق الإدارة: ابعت طلب شحن وبعد موافقة الإدارة بينضاف الرصيد.</span><button class="btn lime" data-a="topup">${ic('plus', 18)} طلب شحن</button></div>
       <div class="tri"><div class="card st"><small>أرباح اليوم</small><b class="num">${n3(s.earn)}</b></div><div class="card st"><small>رحلات اليوم</small><b class="num">${s.n}</b></div><div class="card st"><small>إلغاءاتي اليوم</small><b class="num">${s.cancels}</b></div></div>
       <h3>الحركات</h3>${tx.map(x => `<div class="li"><div><b>${esc(x.note)}</b><small class="mute">${arDate(x.at)}</small></div><b class="num ${x.amount >= 0 ? 'green-t' : ''}">${x.amount >= 0 ? '+' : ''}${n3(x.amount)}</b></div>`).join('') || '<p class="mute">لا توجد حركات</p>'}`;
     } else {
@@ -145,7 +145,7 @@ const Captain = {
     const me = App.me(), t = this.trip(), o = this.offer();
     const A = {
       toggle: () => {
-        if (!me.online && (me.wallet || 0) < S().minCaptainBalance) return toast('رصيدك أقل من الحد المسموح، اشحن المحفظة أولاً', 'bad');
+        if (!me.online && !capCanWork(me)) return toast(NO_BAL, 'bad');
         if (me.online && t && ACTIVE.includes(t.status)) return toast('أنهِ الرحلة الحالية أولاً', 'bad');
         DB.tx(db => { const u = db.users.find(x => x.id === me.id); u.online = !u.online; u.lastSeen = now(); u.sessions = u.sessions || []; if (u.online) u.sessions.push({ start: now(), end: null }); else { const s = u.sessions[u.sessions.length - 1]; if (s && !s.end) s.end = now(); } });
         toast(U(me.id).online ? 'أنت الآن نشط' : 'أنت الآن غير نشط'); this.render(true);

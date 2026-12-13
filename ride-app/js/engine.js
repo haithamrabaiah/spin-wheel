@@ -8,6 +8,8 @@ const Engine = {
     const d = DB.data;
     // نبض الكابتن البشري
     if (me.role === 'captain' && me.online) { const u = U(me.id); if (!u.lastSeen || t - u.lastSeen > 4000) { u.lastSeen = t; dirty = true; } }
+    // الرصيد خلص وهو نشط (وما عنده رحلة): بيصير غير نشط
+    if (me.role === 'captain' && me.online && !capCanWork(U(me.id)) && !busy(me.id)) { const u = U(me.id); u.online = false; const ss = (u.sessions || [])[(u.sessions || []).length - 1]; if (ss && !ss.end) ss.end = t; dirty = true; toast(NO_BAL, 'bad'); }
     if (me.role === 'captain') { const u = U(me.id), on = d.trips.some(x => x.captainId === me.id && ACTIVE.includes(x.status)); if (u && !!u.onTrip !== on) { u.onTrip = on; dirty = true; } }
     for (const trip of d.trips) {
       if (!ACTIVE.includes(trip.status)) continue;
@@ -33,7 +35,7 @@ const Engine = {
     }
     if (o) { trip.declined = [...(trip.declined || []), o.cid]; trip.rejN = (trip.rejN || 0) + 1; trip.offer = null; }
     const fav = U(trip.riderId)?.favCaps || []; // الكابتن المفضل للراكب ياخذ الطلب أول
-    const cands = DB.data.users.filter(u => isOnline(u) && !busy(u.id) && !(trip.declined || []).includes(u.id) && u.loc && hav(u.loc, trip.from) <= (u.radiusKm ?? s.radiusKm) && (u.wallet ?? 0) >= s.minCaptainBalance)
+    const cands = DB.data.users.filter(u => isOnline(u) && !busy(u.id) && !(trip.declined || []).includes(u.id) && u.loc && hav(u.loc, trip.from) <= (u.radiusKm ?? s.radiusKm) && (u.bot || capCanWork(u)))
       .sort((a, b) => (!!a.bot - !!b.bot) || (fav.includes(b.id) - fav.includes(a.id)) || hav(a.loc, trip.from) - hav(b.loc, trip.from));
     const c = cands[0];
     if (!c) { if (trip.declined?.length) trip.declined = []; return !!o; }
