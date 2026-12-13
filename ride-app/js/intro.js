@@ -28,7 +28,7 @@ const Intro = {
       <rect width="${W}" height="${H}" fill="url(#ivig)"/>
       <g transform="translate(246 323)"><ellipse rx="16" ry="5" class="ish"/><circle r="10" class="iring"/>
         <g class="ipin"><path d="M0 -4C-11 -16 -20 -26 -20 -40a20 20 0 0 1 40 0c0 14 -9 24 -20 36z" class="ipm"/><circle cy="-40" r="7.5" class="iph"/></g>
-        <text y="-112" text-anchor="middle" class="ipt"><tspan x="0">مشوارك</tspan><tspan x="0" dy="26">يبدأ من هون!</tspan></text></g>
+        <text x="0" y="-112" text-anchor="middle" direction="rtl" class="ipt">مشوارك</text><text x="0" y="-86" text-anchor="middle" direction="rtl" class="ipt">يبدأ من هون!</text></g>
     </svg>`;
   },
   show() {
