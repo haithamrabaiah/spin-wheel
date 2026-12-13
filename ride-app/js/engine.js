@@ -8,6 +8,7 @@ const Engine = {
     const d = DB.data;
     // نبض الكابتن البشري
     if (me.role === 'captain' && me.online) { const u = U(me.id); if (!u.lastSeen || t - u.lastSeen > 4000) { u.lastSeen = t; dirty = true; } }
+    if (me.role === 'captain') { const u = U(me.id), on = d.trips.some(x => x.captainId === me.id && ACTIVE.includes(x.status)); if (u && !!u.onTrip !== on) { u.onTrip = on; dirty = true; } }
     for (const trip of d.trips) {
       if (!ACTIVE.includes(trip.status)) continue;
       const cap = U(trip.captainId);

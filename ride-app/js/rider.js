@@ -257,9 +257,10 @@ function supportForm(me) {
   $('[data-x="wa"]').onclick = () => sharedSettings.whatsapp(me);
   $('#sf').onsubmit = e => { e.preventDefault(); const txt = $('#st').value.trim(); if (!txt) return; DB.tx(db => db.inbox.unshift({ id: uid(), userId: me.id, text: txt, at: now(), read: false })); s.close(); toast('تم إرسال رسالتك للدعم، وبيوصلك إشعار لما نرد', 'ok'); };
 }
+const passOk = async (me, p) => Cloud.on ? Cloud.checkPass(p) : U(me.id).pass === p;
 function passForm(me) {
   const s = sheet(`<form id="pf" class="form"><label for="p0">كلمة المرور الحالية</label><div class="inp"><input id="p0" type="password" dir="ltr" required></div><label for="p1">كلمة المرور الجديدة</label><div class="inp"><input id="p1" type="password" dir="ltr" minlength="6" required></div><button class="btn lime">حفظ</button></form>`, { title: 'تغيير كلمة المرور' });
-  $('#pf').onsubmit = e => { e.preventDefault(); if ($('#p0').value !== U(me.id).pass) return toast('كلمة المرور الحالية غير صحيحة', 'bad'); DB.tx(db => { db.users.find(u => u.id === me.id).pass = $('#p1').value; }); s.close(); toast('تم تغيير كلمة المرور', 'ok'); };
+  $('#pf').onsubmit = async e => { e.preventDefault(); if (!(await passOk(me, $('#p0').value))) return toast('كلمة المرور الحالية غير صحيحة', 'bad'); DB.tx(db => { db.users.find(u => u.id === me.id).pass = $('#p1').value; }); s.close(); toast('تم تغيير كلمة المرور', 'ok'); };
 }
 function nameForm(me) {
   const s = sheet(`<form id="nf" class="form"><label for="n0">الاسم</label><div class="inp"><input id="n0" value="${esc(me.name)}" required></div><button class="btn lime">حفظ</button></form>`, { title: 'تعديل الاسم' });
@@ -331,7 +332,7 @@ async function deleteAccount(me) {
   if ((me.wallet || 0) < 0) return toast(`عليك مبلغ مستحق ${JOD(-me.wallet)}، سدّده أولاً من طلب شحن`, 'bad');
   const s = sheet(`<div class="alert bad"><b>حذف الحساب نهائي</b><ul><li>ما رح تقدر تدخل على هذا الحساب مرة ثانية.</li>${me.wallet > 0 ? `<li>رصيد المحفظة (${JOD(me.wallet)}) بيروح. إذا بدك ترجعه تواصل مع الدعم قبل الحذف.</li>` : ''}${me.points ? `<li>نقاطك (${me.points}) بتروح.</li>` : ''}<li>سجل رحلاتك بيضل محفوظ عند الإدارة للضرورة المالية والقانونية بدون ما يرتبط فيك.</li></ul></div>
     <form id="daf" class="form"><label for="dap">اكتب كلمة المرور للتأكيد</label><div class="inp">${ic('lock', 18)}<input id="dap" type="password" dir="ltr" required></div><label for="dar">ليش بدك تحذف حسابك؟ (اختياري)</label><div class="inp"><select id="dar"><option value="">اختر سبب</option><option>ما عاد بستخدم التطبيق</option><option>الأسعار</option><option>مشكلة برحلة</option><option>عندي حساب ثاني</option><option>سبب آخر</option></select></div><button class="btn red">${ic('trash', 18)} حذف حسابي نهائياً</button></form>`, { title: 'حذف الحساب' });
-  $('#daf').onsubmit = async e => { e.preventDefault(); if ($('#dap').value !== U(me.id).pass) return toast('كلمة المرور غير صحيحة', 'bad');
+  $('#daf').onsubmit = async e => { e.preventDefault(); if (!(await passOk(me, $('#dap').value))) return toast('كلمة المرور غير صحيحة', 'bad');
     const why = $('#dar').value; s.close();
     if (!await ask('متأكد؟', 'رح ينحذف حسابك نهائياً وما بتقدر ترجعه.', 'نعم، احذف', true, 'لا، رجوع')) return;
     DB.tx(db => { const u = db.users.find(x => x.id === me.id); if (!u) return; u.online = false; u.status = 'deleted'; u.deletedAt = now(); u.deleteReason = why; u.origPhone = u.phone; u.phone = 'deleted-' + u.id; u.pass = ''; const ss = (u.sessions || [])[(u.sessions || []).length - 1]; if (ss && !ss.end) ss.end = now(); });

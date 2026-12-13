@@ -1,0 +1,102 @@
+rules_version = '2';
+// قواعد حماية قاعدة بيانات BOB CAR (الخطة المجانية Spark)
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function signedIn() { return request.auth != null; }
+    function isAdmin() {
+      return signedIn() && (request.auth.token.email == 'admin@bobcar.app'
+        || exists(/databases/$(database)/documents/admins/$(request.auth.uid)));
+    }
+    // ممنوع تخزين كلمات المرور بقاعدة البيانات نهائياً
+    function noPass() { return !request.resource.data.keys().hasAny(['pass']); }
+    function same(k) { return request.resource.data.get(k, null) == resource.data.get(k, null); }
+    // هل المستخدم (بالرقم التعريفي تبعه بالتطبيق) هو نفسه اللي داخل هسا؟
+    function owns(id) {
+      return id is string && signedIn()
+        && get(/databases/$(database)/documents/users/$(id)).data.get('authUid', '') == request.auth.uid;
+    }
+
+    // ربط رقم الهاتف بحساب الدخول (بدون أي كلمة مرور)
+    match /logins/{id} {
+      allow get: if true;
+      allow list: if false;
+      allow create: if isAdmin() || (signedIn() && request.resource.data.uid == request.auth.uid);
+      allow update, delete: if isAdmin();
+    }
+    match /admins/{uid} {
+      allow read: if signedIn();
+      allow write: if isAdmin();
+    }
+
+    // الحسابات: ما حدا بيقدر يغير رتبته أو حالته أو يفعّل حسابه لحاله، إلا الإدارة
+    match /users/{id} {
+      allow read: if signedIn();
+      allow create: if noPass() && (isAdmin() || (signedIn()
+        && request.resource.data.authUid == request.auth.uid && request.resource.data.id == id
+        && ((request.resource.data.role == 'rider' && request.resource.data.status == 'active')
+          || (request.resource.data.role == 'captain' && request.resource.data.status == 'pending'))));
+      allow update: if noPass() && (isAdmin() || (signedIn() && same('role') && same('authUid') && same('perms') && same('id')
+        && (same('status') || (resource.data.authUid == request.auth.uid && request.resource.data.status == 'deleted'))));
+      allow delete: if isAdmin() || (signedIn() && resource.data.status == 'rejected');
+    }
+
+    // الرحلات: الراكب صاحب الرحلة، والكابتن تبعها، والإدارة
+    match /trips/{id} {
+      allow read: if signedIn();
+      allow create: if noPass() && (isAdmin() || owns(request.resource.data.get('riderId', null)));
+      allow update: if noPass() && (isAdmin() || resource.data.status == 'searching'
+        || owns(resource.data.get('riderId', null)) || owns(resource.data.get('captainId', null)));
+      allow delete: if isAdmin();
+    }
+
+    // الحركات المالية والإشعارات والأكواد والرسائل وطلبات الشحن
+    match /tx/{id} {
+      allow read, create: if signedIn() && noPass();
+      allow update, delete: if isAdmin();
+    }
+    match /notifs/{id} {
+      allow read: if signedIn();
+      allow create, update: if signedIn() && noPass();
+      allow delete: if isAdmin();
+    }
+    match /promos/{id} {
+      allow read: if signedIn();
+      allow create, update: if signedIn() && noPass();
+      allow delete: if isAdmin();
+    }
+    match /inbox/{id} {
+      allow read: if signedIn();
+      allow create, update: if signedIn() && noPass();
+      allow delete: if isAdmin();
+    }
+    match /topups/{id} {
+      allow read, create: if signedIn() && noPass();
+      allow update, delete: if isAdmin();
+    }
+
+    // المناطق والحظر: قراءة للكل، تعديل للإدارة
+    match /zones/{id} {
+      allow read: if signedIn();
+      allow write: if isAdmin();
+    }
+    match /bans/{id} {
+      allow read: if signedIn();
+      allow write: if isAdmin();
+    }
+    // سجل العمليات: للإدارة بس
+    match /audit/{id} {
+      allow read, write: if isAdmin();
+    }
+    // طلبات استعادة كلمة المرور: أي حد بيقدر يبعث طلب، والإدارة بس بتشوفها
+    match /resets/{id} {
+      allow create: if request.resource.data.keys().hasOnly(['id', 'phone', 'role', 'at', 'status'])
+        && request.resource.data.status == 'pending';
+      allow read, update, delete: if isAdmin();
+    }
+    // الإعدادات للإدارة بس، ودولاب الحظ بيتحدث مع كل لفة
+    match /meta/{doc} {
+      allow read: if signedIn();
+      allow write: if isAdmin() || (doc == 'wheel' && signedIn());
+    }
+  }
+}

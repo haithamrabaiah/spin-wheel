@@ -4,7 +4,7 @@ const App = {
   me() { return this.uid ? U(this.uid) : null; },
   skey: 'qcar.session.' + APP,
   login(id) { this.uid = id; LS.set(this.skey, id); this.route(); },
-  logout() { this.uid = null; LS.del(this.skey); closeSheet(); Auth.st.screen = 'login'; Auth.st.err = ''; this.route(); },
+  logout() { this.uid = null; LS.del(this.skey); if (Cloud.on) Cloud.signOut(); closeSheet(); Auth.st.screen = 'login'; Auth.st.err = ''; this.route(); },
   mount(mod) { if (this.mod && this.mod.unmount) this.mod.unmount(); this.mod = mod; document.body.dataset.mode = mod === Admin ? 'admin' : mod === Auth ? 'auth' : 'app'; mod.mount($('#root')); },
   route() {
     const u = this.me();
@@ -17,6 +17,7 @@ const App = {
   DB.load();
   App.tab = LS.get('qcar.tab.' + APP) || uid(); LS.set('qcar.tab.' + APP, App.tab);
   App.uid = LS.get(App.skey);
+  if (Cloud.on) { $('#root').innerHTML = '<div class="boot"><div class="spin"></div></div>'; await Cloud.boot(); }
   document.title = APP_NAME; document.body.dataset.app = APP;
   if ('serviceWorker' in navigator && location.protocol !== 'file:' && !(window.Capacitor && Capacitor.isNativePlatform && Capacitor.isNativePlatform())) navigator.serviceWorker.register('sw.js').catch(() => { });
   const key = DB.data.settings.mapsKey || (window.QCAR_CONFIG && window.QCAR_CONFIG.googleMapsKey) || '';

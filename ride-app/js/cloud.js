@@ -1,0 +1,317 @@
+/* ===== BOB CAR: الربط مع السيرفر (Firebase - الخطة المجانية Spark) =====
+   - كل التطبيقات (راكب، كابتن، إدارة) بتشوف نفس البيانات من Firestore.
+   - كلمات المرور ما بتنحفظ أبداً بقاعدة البيانات: بتنحفظ عند Firebase Authentication بس.
+   - البيانات بتنحفظ نسخة منها على الجهاز عشان التطبيق يفتح بسرعة حتى لو النت ضعيف.
+   - بدون إعدادات Firebase أو بوضع الفحص الآلي، التطبيق بيشتغل محلياً زي قبل. */
+const Cloud = (() => {
+  const cfg = window.QCAR_CONFIG && window.QCAR_CONFIG.firebase;
+  const qs = new URLSearchParams(location.search);
+  const C = {
+    on: !!(cfg && cfg.projectId && window.firebase) && !qs.has('local') && (!navigator.webdriver || qs.has('cloud')),
+    user: null, synced: false, last: {}, at: {}, hold: {}, lid: 0, subs: [], applying: false, timer: null, pushing: false, again: false, acct: {},
+  };
+  if (!C.on) return { on: false, pre: () => false };
+
+  const COLS = ['users', 'trips', 'tx', 'notifs', 'promos', 'zones', 'resets', 'inbox', 'topups', 'bans', 'audit'];
+  const META = ['settings', 'wheel'];
+  const ADMIN_ONLY = ['resets', 'audit'];
+  // حقول بتتغير كثير (موقع الكابتن): بنرفعها كل فترة بدل كل ثانية، عشان نضل ضمن الحد المجاني
+  const HOT = { users: ['loc', 'locAt', 'lastSeen'], trips: ['capLoc', 'capLocAt', 'kmDone', 'lastGps', 'capDemo', 'leg'] };
+  const HOT_MS = { users: 15000, trips: 3000 };
+  const MAIN_ADMIN = 'admin@bobcar.app';
+  const J = '\u0001';
+
+  const app = firebase.initializeApp(cfg);
+  const auth = firebase.auth(), fs = firebase.firestore();
+  const emu = window.QCAR_EMU;
+  if (emu) { auth.useEmulator('http://' + emu.auth); fs.useEmulator(emu.host, emu.fsPort); }
+  const FV = firebase.firestore.FieldValue;
+
+  /* ---------- تحويل البيانات (القيم المركبة بتنحفظ كنص JSON عشان Firestore ما بيقبل قوائم داخل قوائم) ---------- */
+  const encV = v => (v === null || typeof v === 'boolean' || (typeof v === 'number' && isFinite(v)) || (typeof v === 'string' && v[0] !== J)) ? v : J + JSON.stringify(v);
+  const decV = v => typeof v === 'string' && v[0] === J ? JSON.parse(v.slice(1)) : v;
+  const enc = o => { const r = {}; for (const k in o) { if (k === 'pass' || o[k] === undefined || typeof o[k] === 'function') continue; r[k] = encV(o[k]); } return r; };
+  const dec = o => { const r = {}; for (const k in o) r[k] = decV(o[k]); return r; };
+  const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
+
+  const loginId = (role, phone) => role + '_' + normPhone(phone);
+  const meUser = () => C.user && DB.data && DB.data.users.find(u => u.authUid === C.user.uid);
+  const isAdminMe = () => { const m = meUser(); return !!(m && m.role === 'admin'); };
+  const errAr = e => ({
+    'auth/network-request-failed': 'لا يوجد اتصال بالإنترنت، حاول مرة ثانية.',
+    'auth/too-many-requests': 'محاولات كثيرة. استنى شوي وحاول مرة ثانية.',
+    'auth/email-already-in-use': 'هذا الرقم مسجل مسبقاً. سجّل الدخول أو استخدم «نسيت كلمة المرور».',
+    'auth/weak-password': 'كلمة المرور ضعيفة، لازم تكون 6 أحرف على الأقل.',
+    'auth/requires-recent-login': 'لأمانك، سجّل خروج وادخل مرة ثانية وبعدين جرّب.',
+  }[e && e.code] || 'صار خطأ بالاتصال بالسيرفر، حاول مرة ثانية.');
+
+  /* ---------- حفظ محلي بدون رفع ---------- */
+  const saveLocal = () => { C.applying = true; try { DB.save(); } finally { C.applying = false; } };
+  const refreshUI = () => { try { App.mod && App.mod.refresh && App.mod.refresh(); Notify.check(); } catch (e) { } };
+
+  /* ---------- استقبال التحديثات من السيرفر ---------- */
+  function applyDocs(col, changes, lid) {
+    DB.reload(); const d = DB.data; d[col] = d[col] || [];
+    for (const ch of changes) {
+      const key = col + '/' + ch.id, i = d[col].findIndex(x => x.id === ch.id);
+      const h = C.hold[key] = C.hold[key] || new Set();
+      if (ch.type === 'removed') { // انحذف أو طلع من نطاق كل الاستعلامات
+        h.delete(lid);
+        if (!h.size) { delete C.hold[key]; delete C.last[key]; if (i >= 0) d[col].splice(i, 1); }
+        continue;
+      }
+      h.add(lid);
+      const remote = ch.data, prev = C.last[key] || {};
+      let item = dec(remote);
+      if (i >= 0) { // تعديلات محلية لسا ما انرفعت بتضل
+        const loc = enc(d[col][i]);
+        for (const k of new Set([...Object.keys(loc), ...Object.keys(prev)])) if (!same(loc[k], prev[k])) { if (loc[k] === undefined) delete item[k]; else item[k] = decV(loc[k]); }
+        if (d[col][i].pass !== undefined) item.pass = d[col][i].pass;
+        d[col][i] = item;
+      } else d[col].unshift(item);
+      C.last[key] = remote;
+    }
+    if (col !== 'users') d[col].sort((a, b) => (b.createdAt || b.at || 0) - (a.createdAt || a.at || 0));
+    saveLocal();
+  }
+  function applyMeta(name, snap) {
+    DB.reload(); const key = 'meta/' + name;
+    if (!snap.exists) { delete C.last[key]; if (isAdminMe() || name === 'wheel') schedule(); return; }
+    const remote = snap.data(), prev = C.last[key] || {}, local = DB.data[name] ? enc(DB.data[name]) : {};
+    const item = dec(remote);
+    for (const k of new Set([...Object.keys(local), ...Object.keys(prev)])) if (!same(local[k], prev[k]) && C.last[key]) { if (local[k] === undefined) delete item[k]; else item[k] = decV(local[k]); }
+    DB.data[name] = item; C.last[key] = remote; saveLocal();
+  }
+
+  function listen(q, col, onFirst) {
+    let first = true; const lid = ++C.lid;
+    const off = q.onSnapshot(snap => {
+      const changes = snap.docChanges().map(ch => ({ type: ch.type, id: ch.doc.id, data: ch.doc.data() }));
+      if (changes.length) applyDocs(col, changes, lid);
+      if (first) { first = false; onFirst && onFirst(); }
+      if (changes.length) { checkMe(); refreshUI(); }
+    }, err => { console.warn('cloud listen', col, err.code); if (first) { first = false; onFirst && onFirst(); } });
+    C.subs.push(off);
+  }
+  function listenMeta(name, onFirst) {
+    let first = true;
+    const off = fs.collection('meta').doc(name).onSnapshot(s => { applyMeta(name, s); if (first) { first = false; onFirst && onFirst(); } refreshUI(); }, err => { console.warn('cloud meta', err.code); if (first) { first = false; onFirst && onFirst(); } });
+    C.subs.push(off);
+  }
+  const waitAll = (fns, ms) => new Promise(res => { let n = fns.length; const done = () => { if (--n <= 0) res(); }; if (!n) return res(); fns.forEach(f => f(done)); setTimeout(res, ms); });
+
+  /* ---------- بدء المزامنة بعد تسجيل الدخول ---------- */
+  async function start() {
+    stop(); C.synced = false;
+    await waitAll([cb => listen(fs.collection('users'), 'users', cb), cb => listenMeta('settings', cb), cb => listenMeta('wheel', cb)], 9000);
+    const me = meUser(); if (!me) { C.synced = true; return; }
+    const cols = [];
+    if (me.role === 'admin') COLS.filter(c => c !== 'users').forEach(c => cols.push(cb => listen(fs.collection(c), c, cb)));
+    else {
+      const id = me.id;
+      cols.push(cb => listen(fs.collection('trips').where(me.role === 'captain' ? 'captainId' : 'riderId', '==', id), 'trips', cb));
+      if (me.role === 'captain') cols.push(cb => listen(fs.collection('trips').where('status', '==', 'searching'), 'trips', cb));
+      ['tx', 'inbox', 'topups'].forEach(c => cols.push(cb => listen(fs.collection(c).where('userId', '==', id), c, cb)));
+      cols.push(cb => listen(fs.collection('notifs').where('target', 'in', ['all', id, me.role === 'captain' ? 'captains' : 'riders']), 'notifs', cb));
+      ['promos', 'zones', 'bans'].forEach(c => cols.push(cb => listen(fs.collection(c), c, cb)));
+    }
+    await waitAll(cols, 9000);
+    C.synced = true; schedule();
+  }
+  function stop() { C.subs.forEach(f => { try { f(); } catch (e) { } }); C.subs = []; C.hold = {}; }
+
+  /* ---------- لو الإدارة غيّرت كلمة المرور أو أوقفت الحساب ---------- */
+  function checkMe() {
+    if (!C.user || !App.uid) return;
+    const u = DB.data.users.find(x => x.id === App.uid);
+    if (u && u.authUid && u.authUid !== C.user.uid) { toast('تم تغيير كلمة المرور، سجّل الدخول من جديد', 'bad'); App.logout(); }
+  }
+
+  /* ---------- إنشاء حسابات الدخول (بدون ما نطلّع المدير من حسابه) ---------- */
+  let sec = null;
+  function secondary() {
+    if (sec) return sec;
+    const a = firebase.initializeApp(cfg, 'bobReg');
+    const au = a.auth(), f = a.firestore();
+    if (emu) { au.useEmulator('http://' + emu.auth); f.useEmulator(emu.host, emu.fsPort); }
+    au.setPersistence(firebase.auth.Auth.Persistence.NONE).catch(() => { });
+    return (sec = { auth: au, fs: f });
+  }
+  async function makeAccount(u) {
+    const s = secondary();
+    const email = `${u.role}.${normPhone(u.phone)}.${Date.now().toString(36)}@bobcar.app`;
+    const cred = await s.auth.createUserWithEmailAndPassword(email, u.pass);
+    return { uid: cred.user.uid, email, s };
+  }
+  async function accounts() {
+    DB.reload();
+    for (const u0 of DB.data.users) {
+      if (typeof u0.pass !== 'string' || C.acct[u0.id]) continue;
+      const u = { ...u0 }; C.acct[u.id] = 1; let note = null;
+      try {
+        if (!u.pass) { /* حساب محذوف */ }
+        else if (!u.authUid) { // حساب جديد (تسجيل أو إضافة من الإدارة)
+          const r = await makeAccount(u); u.authUid = r.uid;
+          const asAdmin = isAdminMe(), w = asAdmin ? fs : r.s.fs;
+          const doc = enc({ ...u, pass: undefined });
+          await w.collection('users').doc(u.id).set(doc);
+          await w.collection('logins').doc(loginId(u.role, u.phone)).set({ email: r.email, uid: r.uid });
+          if (u.role === 'admin' && asAdmin) await fs.collection('admins').doc(r.uid).set({ at: now(), by: meUser().id });
+          C.last['users/' + u.id] = doc;
+          await r.s.auth.signOut();
+        } else if (C.user && C.user.uid === u.authUid) { // المستخدم غيّر كلمة مروره
+          await auth.currentUser.updatePassword(u.pass);
+        } else if (isAdminMe()) { // الإدارة عيّنت كلمة مرور جديدة: حساب دخول جديد لنفس المستخدم
+          const r = await makeAccount(u); u.authUid = r.uid;
+          await fs.collection('logins').doc(loginId(u.role, u.phone)).set({ email: r.email, uid: r.uid });
+          if (u.role === 'admin') await fs.collection('admins').doc(r.uid).set({ at: now(), by: meUser().id });
+          await r.s.auth.signOut();
+        }
+      } catch (e) { console.warn('cloud account', e.code || e); note = errAr(e); }
+      DB.reload(); const x = DB.data.users.find(y => y.id === u.id);
+      if (x) { delete x.pass; if (u.authUid) x.authUid = u.authUid; if (note && !u.authUid) x.cloudErr = note; }
+      saveLocal(); delete C.acct[u.id];
+      if (note) toast(note, 'bad');
+    }
+  }
+
+  /* ---------- رفع التعديلات المحلية للسيرفر ---------- */
+  function schedule(ms = 250) { clearTimeout(C.timer); C.timer = setTimeout(push, ms); }
+  async function push() {
+    if (C.pushing) { C.again = true; return; }
+    C.pushing = true;
+    try {
+      await accounts();
+      if (!C.user || !C.synced) return;
+      DB.reload(); const d = DB.data, t = now(), admin = isAdminMe(); let wait = 0;
+      const jobs = [];
+      for (const col of COLS) {
+        if (ADMIN_ONLY.includes(col) && !admin) continue;
+        const seen = new Set();
+        for (const it of d[col] || []) {
+          if (!it || !it.id || /\//.test(it.id) || typeof it.pass === 'string') continue;
+          const key = col + '/' + it.id; seen.add(key);
+          const e = enc(it), prev = C.last[key];
+          const keys = [...new Set([...Object.keys(e), ...Object.keys(prev || {})])].filter(k => !same(e[k], (prev || {})[k]));
+          if (!keys.length) continue;
+          if (prev && HOT[col] && keys.every(k => HOT[col].includes(k))) {
+            const left = (C.at[key] || 0) + HOT_MS[col] - t;
+            if (left > 0) { wait = wait ? Math.min(wait, left) : left; continue; }
+          }
+          const part = {}; keys.forEach(k => { part[k] = e[k] === undefined ? FV.delete() : e[k]; });
+          C.last[key] = e; C.at[key] = t;
+          jobs.push(fs.collection(col).doc(it.id).set(prev ? part : e, { merge: !!prev }).catch(err => console.warn('cloud write', key, err.code)));
+        }
+        if (admin) for (const key of Object.keys(C.last)) { // حذف من الإدارة
+          if (!key.startsWith(col + '/') || seen.has(key)) continue;
+          const id = key.slice(col.length + 1), old = dec(C.last[key]); delete C.last[key];
+          jobs.push(fs.collection(col).doc(id).delete().catch(err => console.warn('cloud delete', key, err.code)));
+          if (col === 'users' && old.phone && old.role) jobs.push(fs.collection('logins').doc(loginId(old.role, old.phone)).delete().catch(() => { }));
+        }
+      }
+      for (const name of META) {
+        if (!d[name] || (name === 'settings' && !admin)) continue;
+        const key = 'meta/' + name, e = enc(d[name]), prev = C.last[key];
+        const keys = [...new Set([...Object.keys(e), ...Object.keys(prev || {})])].filter(k => !same(e[k], (prev || {})[k]));
+        if (!keys.length) continue;
+        const part = {}; keys.forEach(k => { part[k] = e[k] === undefined ? FV.delete() : e[k]; });
+        C.last[key] = e;
+        jobs.push(fs.collection('meta').doc(name).set(prev ? part : e, { merge: !!prev }).catch(err => console.warn('cloud meta write', name, err.code)));
+      }
+      await Promise.all(jobs);
+      if (wait) schedule(wait + 50);
+    } finally {
+      C.pushing = false;
+      if (C.again) { C.again = false; schedule(); }
+    }
+  }
+
+  /* ---------- قاعدة البيانات المحلية بوضع السيرفر ---------- */
+  DB.key = 'bobcar.cloud.v1'; // نسخة منفصلة: بيانات التجربة القديمة ما بتنحذف
+  const emptyDB = () => { const d = seed(); return { users: [], settings: d.settings, wheel: null, trips: [], tx: [], notifs: [], promos: [], zones: [], resets: [], inbox: [], topups: [], bans: [], audit: [], rev: 0, brandBob: 1 }; };
+  const baseLoad = DB.load.bind(DB);
+  DB.load = function () { let ok = false; try { const d = JSON.parse(LS.get(this.key)); ok = !!(d && d.users); } catch (e) { } if (!ok) { this.data = emptyDB(); saveLocal(); } return baseLoad(); };
+  DB.reset = function () { this.data = emptyDB(); saveLocal(); };
+  const baseSave = DB.save.bind(DB);
+  DB.save = function () { baseSave(); if (!C.applying) schedule(); };
+
+  /* ---------- واجهة الاستخدام من باقي الملفات ---------- */
+  const api = {
+    on: true,
+    get user() { return C.user; },
+    get synced() { return C.synced; },
+    pre: () => !C.user, // قبل تسجيل الدخول ما منقدر نقرأ بيانات المستخدمين
+    idle: async () => { for (let k = 0; k < 40 && (C.pushing || Object.keys(C.acct).length || DB.data.users.some(u => typeof u.pass === 'string')); k++) { if (!C.pushing) await push(); else await new Promise(r => setTimeout(r, 150)); } },
+    async exists(role, phone) { try { return (await fs.collection('logins').doc(loginId(role, phone)).get()).exists; } catch (e) { return false; } },
+    async lookup(phone) { for (const role of ['rider', 'captain']) if (await this.exists(role, phone)) return { role, phone: normPhone(phone) }; return null; },
+    async checkPass(pass) { try { await auth.currentUser.reauthenticateWithCredential(firebase.auth.EmailAuthProvider.credential(auth.currentUser.email, pass)); return true; } catch (e) { return false; } },
+    /* تسجيل الدخول: يرجع { user } أو { err } */
+    async login(phone, pass) {
+      const p = normPhone(phone);
+      await this.idle(); // إذا لسا بننشئ الحساب (تسجيل جديد)
+      let email = null;
+      try { const s = await fs.collection('logins').doc(loginId(APP, p)).get(); if (s.exists) email = s.data().email; } catch (e) { return { err: errAr(e) }; }
+      if (!email && APP === 'admin') email = MAIN_ADMIN;
+      if (!email) {
+        for (const r of ['captain', 'rider', 'admin'].filter(r => r !== APP)) if (await this.exists(r, p)) return { err: r === 'captain' ? 'هذا حساب كابتن. افتح تطبيق «BOB CAR كابتن» لتسجيل الدخول.' : r === 'rider' ? 'هذا حساب راكب. افتح تطبيق «BOB CAR» للركاب لتسجيل الدخول.' : 'هذا حساب إدارة. ادخل من لوحة الإدارة.', other: true };
+        return { err: 'bad' };
+      }
+      try { await auth.signInWithEmailAndPassword(email, pass); } catch (e) { return { err: ['auth/wrong-password', 'auth/invalid-credential', 'auth/invalid-login-credentials', 'auth/user-not-found', 'auth/invalid-email'].includes(e.code) ? 'bad' : errAr(e) }; }
+      C.user = auth.currentUser; await start();
+      let me = meUser();
+      if (!me && email === MAIN_ADMIN) { // أول دخول للمدير العام
+        const id = C.user.uid;
+        DB.tx(db => { db.users.push({ id, role: 'admin', name: 'المدير العام', phone: p, status: 'active', perms: 'all', authUid: id, createdAt: now() }); });
+        await start(); me = meUser();
+      }
+      if (!me) { await this.signOut(); return { err: 'bad' }; }
+      if (me.refCodeUsed && !me.refBy) { const inv = typeof findRef === 'function' && findRef(me.refCodeUsed); DB.tx(db => { const x = db.users.find(u => u.id === me.id); if (x) { if (inv && inv.id !== x.id) x.refBy = inv.id; delete x.refCodeUsed; } }); }
+      return { user: me };
+    },
+    async boot() {
+      const u = await new Promise(res => { const off = auth.onAuthStateChanged(x => { off(); res(x); }); setTimeout(() => res(auth.currentUser), 6000); });
+      if (!u) { if (App.uid) { App.uid = null; LS.del(App.skey); } return; }
+      C.user = u; await start();
+      const me = meUser();
+      if (!me) { App.uid = null; LS.del(App.skey); return this.signOut(); }
+      App.uid = me.id; LS.set(App.skey, me.id);
+    },
+    async signOut() {
+      stop(); clearTimeout(C.timer); C.user = null; C.synced = false; C.last = {}; C.at = {};
+      try { await auth.signOut(); } catch (e) { }
+      DB.data = emptyDB(); saveLocal(); // بيانات المستخدم ما بتضل على الجهاز بعد الخروج
+    },
+    async resetReq(rq) { try { await fs.collection('resets').doc(rq.id).set(rq); return true; } catch (e) { console.warn('cloud reset', e.code); return false; } },
+    push: () => push(),
+    _state: C,
+  };
+
+  /* ---------- ربط شاشات الدخول ---------- */
+  const baseLogin = Auth.login;
+  Auth.login = function (phone, pass) {
+    const p = normPhone(phone), lk = this.lockKey(p);
+    let lock = {}; try { lock = JSON.parse(LS.get(lk) || '{}'); } catch (e) { }
+    if (lock.until && now() < lock.until) return this.go('login', { err: `تم قفل الحساب بسبب محاولات خاطئة كثيرة. حاول مرة أخرى بعد ${Math.ceil((lock.until - now()) / 60000)} دقيقة.`, reg: { phone: p } });
+    const root = $('#root'); const btn = root && root.querySelector('button.lime'); if (btn) { btn.disabled = true; btn.innerHTML = '<span class="spin sm"></span>'; }
+    api.login(p, pass).then(async r => {
+      if (r.err === 'bad') {
+        lock.n = (lock.n || 0) + 1; if (lock.n >= 5) { lock.until = now() + 15 * 60000; lock.n = 0; } LS.set(lk, JSON.stringify(lock));
+        return this.go('login', { err: lock.until && now() < lock.until ? 'تم قفل الحساب بسبب محاولات خاطئة كثيرة. حاول مرة أخرى بعد 15 دقيقة.' : `رقم الهاتف أو كلمة المرور غير صحيحة (${5 - lock.n} محاولات متبقية)`, reg: { phone: p } });
+      }
+      if (r.err) return this.go('login', { err: r.err, reg: { phone: p } });
+      LS.del(lk);
+      const u = r.user, msg = { pending: 'حسابك قيد المراجعة، سيتم تفعيله عند موافقة الإدارة.', rejected: 'تم رفض طلب التسجيل. تواصل مع الدعم.', banned: 'هذا الحساب موقوف. تواصل مع الدعم.', deleted: 'هذا الحساب محذوف.' }[u.status];
+      if (msg) { await api.signOut(); return this.go('login', { err: msg, reg: { phone: p } }); }
+      if (APP !== 'all' && u.role !== APP) { await api.signOut(); return this.go('login', { err: 'رقم الهاتف أو كلمة المرور غير صحيحة', reg: { phone: p } }); }
+      App.login(u.id);
+    });
+  };
+  // قبل إنشاء الحساب: نتأكد إن الرقم مش مسجل
+  const baseOtp = Auth.otp;
+  Auth.otp = function (cb) {
+    const s = this.st, role = s.screen === 'captain' ? 'captain' : 'rider', phone = s.reg && s.reg.phone;
+    if (s.screen !== 'rider' && s.screen !== 'captain') return baseOtp.call(this, cb);
+    api.exists(role, phone).then(ex => ex ? this.go(s.screen, { err: errAr({ code: 'auth/email-already-in-use' }), step: s.step, errAct: 'loginWith' }) : baseOtp.call(this, cb));
+  };
+  return api;
+})();
