@@ -67,10 +67,19 @@ const Notify = {
   /* الأصوات (بدون ملفات): عالية وواضحة، مع ضاغط صوت حتى ما تتشوه */
   unlock() {
     try {
+      // على iPhone: خلي الصوت يطلع حتى لو الجهاز على الصامت
+      try { if (navigator.audioSession && navigator.audioSession.type !== 'playback') navigator.audioSession.type = 'playback'; } catch (e) { }
       if (!this.ac) { this.ac = new (window.AudioContext || window.webkitAudioContext)(); const c = this.ac.createDynamicsCompressor(); c.threshold.value = -10; c.ratio.value = 4; this.out = this.ac.createGain(); this.out.gain.value = 1.4; this.out.connect(c).connect(this.ac.destination); }
-      if (this.ac.state === 'suspended') this.ac.resume();
+      if (this.ac.state !== 'running') {
+        const r = this.ac.resume(); r && r.then && r.then(() => this.refreshUI()).catch(() => { });
+        // صوت فاضي قصير جوّا الكبسة: هيك Safari بيفتح الصوت فعلياً
+        const b = this.ac.createBuffer(1, 1, 22050), src = this.ac.createBufferSource(); src.buffer = b; src.connect(this.ac.destination); src.start(0);
+      }
     } catch (e) { }
   },
+  get ready() { return !!(this.ac && this.ac.state === 'running'); },
+  refreshUI() { try { App.mod && App.mod.refresh && App.mod.refresh(); } catch (e) { } },
+  test() { this.unlock(); setTimeout(() => this.ringBurst(), 60); },
   beep(f, at, len, type, vol) {
     const ac = this.ac, o = ac.createOscillator(), g = ac.createGain(), t = ac.currentTime + at;
     o.type = type; o.frequency.value = f;
@@ -112,4 +121,5 @@ const Notify = {
     try { const reg = navigator.serviceWorker && await navigator.serviceWorker.getRegistration(); if (reg) return reg.showNotification(e.title, opt); new Notification(e.title, opt); } catch (err) { }
   },
 };
-['pointerdown', 'keydown'].forEach(ev => document.addEventListener(ev, () => Notify.unlock(), { passive: true }));
+['pointerdown', 'touchend', 'click', 'keydown'].forEach(ev => document.addEventListener(ev, () => Notify.unlock(), { passive: true, capture: true }));
+document.addEventListener('visibilitychange', () => { if (!document.hidden && Notify.ac && Notify.ac.state !== 'running') try { Notify.ac.resume().then(() => Notify.refreshUI()).catch(() => { }); } catch (e) { } });

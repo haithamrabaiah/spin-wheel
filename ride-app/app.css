@@ -567,3 +567,4 @@ img.nb-ic{width:22px;height:22px;border-radius:6px;display:block;border:0}
 .ckrow{align-items:center;gap:10px;font-size:15px}
 .ckrow input{width:22px;height:22px;accent-color:var(--lime)}
 .center-b{display:block;margin:6px auto 0}
+.sndbtn{display:block;width:100%;margin:10px 0 0;text-align:center;font:inherit;font-weight:600;cursor:pointer;border:0}
