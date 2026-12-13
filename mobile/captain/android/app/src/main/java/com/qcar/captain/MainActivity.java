@@ -1,7 +1,10 @@
 package com.qcar.captain;
 
+import android.content.Intent;
 import android.graphics.Color;
+import android.os.Build;
 import android.os.Bundle;
+import android.view.WindowManager;
 import android.view.View;
 import android.view.ViewGroup;
 import android.widget.ImageView;
@@ -14,6 +17,28 @@ public class MainActivity extends BridgeActivity {
     public void onCreate(Bundle savedInstanceState) {
         registerPlugin(BubblePlugin.class);
         super.onCreate(savedInstanceState);
+        wakeFor(getIntent());
+    }
+
+    // طلب رحلة جديد والتطبيق مسكّر: التطبيق بيفتح لحاله فوق شاشة القفل وبيضوّي الشاشة
+    @Override
+    protected void onNewIntent(Intent intent) {
+        super.onNewIntent(intent);
+        wakeFor(intent);
+    }
+
+    private void wakeFor(Intent i) {
+        if (i == null || !i.getBooleanExtra("bobOffer", false)) return;
+        i.removeExtra("bobOffer");
+        if (Build.VERSION.SDK_INT >= 27) { setShowWhenLocked(true); setTurnScreenOn(true); }
+        else getWindow().addFlags(WindowManager.LayoutParams.FLAG_SHOW_WHEN_LOCKED | WindowManager.LayoutParams.FLAG_TURN_SCREEN_ON);
+        getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
+    }
+
+    private void unwake() {
+        if (Build.VERSION.SDK_INT >= 27) { setShowWhenLocked(false); setTurnScreenOn(false); }
+        else getWindow().clearFlags(WindowManager.LayoutParams.FLAG_SHOW_WHEN_LOCKED | WindowManager.LayoutParams.FLAG_TURN_SCREEN_ON);
+        getWindow().clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
     }
 
     // لما يطلع المستخدم من التطبيق: شعار BOB CAR يغطي الشاشة (هو اللي بيبين بقائمة التطبيقات المفتوحة)
@@ -44,6 +69,7 @@ public class MainActivity extends BridgeActivity {
     @Override
     public void onStop() {
         super.onStop();
+        unwake();
         Bubble.show(this);
     }
 

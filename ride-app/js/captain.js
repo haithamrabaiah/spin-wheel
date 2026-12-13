@@ -38,7 +38,7 @@ const Captain = {
     const onl = $('#onl'); if (onl) onl.className = 'onl ' + (me.online ? 'on' : ''); if (onl) onl.innerHTML = `<i></i>${me.online ? 'نشط' : 'غير نشط'}`;
     this.drawMap(t, o, me);
     const rb = $('#radbox'); if (rb) { rb.hidden = this.st.tab !== 'home' || !!o || !!(t && ACTIVE.includes(t.status)); $('#radv').textContent = this.radius(me).toFixed(1) + ' كم'; rb.style.bottom = (($('#panel')?.offsetHeight || 300) + 12) + 'px'; }
-    const sig = [st.tab, t?.id, t?.status, o?.id, me.online, Notify.ready, me.wallet, DB.data.trips.length, me.goal, me.goalHit, Math.floor(Extras.onlineMins(me) / 60)].join('|');
+    const sig = [st.tab, t?.id, t?.status, o?.id, me.online, Notify.ready, window.Native && Native.overlayOk, me.wallet, DB.data.trips.length, me.goal, me.goalHit, Math.floor(Extras.onlineMins(me) / 60)].join('|');
     if (st.tab !== 'home') { if (force || sig !== st.sig) { st.sig = sig; this.page(me); } return; }
     if (!force && sig === st.sig) return this.live(t, o, me);
     st.sig = sig; $('#page').hidden = true; $('#panel').hidden = false;
@@ -56,7 +56,7 @@ const Captain = {
       </div>`;
     } else if (t) P.innerHTML = this.tripPanel(t, me);
     else if (!me.online) P.innerHTML = `<div class="ph"><h2 class="ttl">أنت غير متصل</h2><p class="mute">اتصل لتبدأ باستقبال طلبات الركاب القريبين منك.</p>${statRow}${!capCanWork(me) ? `<div class="alert bad">رصيد محفظتك ${JOD(me.wallet || 0)}. ${NO_BAL}</div>` : ''}<button class="btn ghost big" data-a="toggle">${ic('power', 20)} اضغط لتصبح نشطاً</button></div>`;
-    else P.innerHTML = `<div class="ph"><button class="btn lime big activebtn" data-a="toggle" aria-label="أنت الآن نشط، اضغط لإيقاف الاستقبال"><span class="pulse-dot"></span> أنت الآن نشط</button><p class="mute sm center">بانتظار الطلبات ضمن <b class="num lime-t">${this.radius(me)} كم</b> حولك</p>${Notify.ready ? '' : `<button class="alert bad sndbtn" data-a="sndOn">🔔 الصوت مسكّر. اكبس هون عشان تسمع نغمة الطلبات</button>`}${Extras.restCard(me)}${statRow}</div>`;
+    else P.innerHTML = `<div class="ph"><button class="btn lime big activebtn" data-a="toggle" aria-label="أنت الآن نشط، اضغط لإيقاف الاستقبال"><span class="pulse-dot"></span> أنت الآن نشط</button><p class="mute sm center">بانتظار الطلبات ضمن <b class="num lime-t">${this.radius(me)} كم</b> حولك</p>${canAutoOpen() && Native.overlayOk === false ? `<button class="alert bad sndbtn" data-a="autoOpen">📲 اسمح للتطبيق يفتح لحاله لما يجيك طلب وهو مسكّر</button>` : ''}${Notify.ready ? '' : `<button class="alert bad sndbtn" data-a="sndOn">🔔 الصوت مسكّر. اكبس هون عشان تسمع نغمة الطلبات</button>`}${Extras.restCard(me)}${statRow}</div>`;
     const sw = $('#swipe'); if (sw) swipe(sw, sw.dataset.label, () => this.advance(t));
     this.live(t, o, me);
   },
@@ -132,7 +132,7 @@ const Captain = {
       P.innerHTML = `<h1 class="pt">الإعدادات</h1><div class="card row gap"><div class="av lg">${esc(me.name[0])}</div><div class="grow"><b>${esc(me.name)}</b><div class="num mute">${esc(me.phone)}</div></div></div>
       <div class="card kv2"><div><small class="mute">السيارة</small><b>${esc(me.car?.model || '')}</b></div><div><small class="mute">اللون</small><b>${esc(me.car?.color || '')}</b></div><div><small class="mute">اللوحة</small><b class="num">${esc(me.car?.plate || '')}</b></div><div><small class="mute">التقييم</small><b class="num">★ ${me.rating || 5}</b></div></div>
       <button class="card invb" data-a="invite">${ic('gift', 26)}<span><b>ادعُ كابتن واكسب ${JOD(S().referJod ?? 1)}</b><small>بتنضاف لمحفظتك لما توافق الإدارة عليه</small></span>${ic('chevL', 18)}</button>
-      ${menuGroup('شغلي', [['goal', 'star', me.goal ? `هدف اليوم • ${JOD(me.goal)}` : 'هدف اليوم'], ...(canBubble() ? [['bubble', 'car', 'الأيقونة العائمة']] : [])])}
+      ${menuGroup('شغلي', [['goal', 'star', me.goal ? `هدف اليوم • ${JOD(me.goal)}` : 'هدف اليوم'], ...(canAutoOpen() ? [['autoOpen', 'bell', 'فتح التطبيق عند الطلب']] : []), ...(canBubble() ? [['bubble', 'car', 'الأيقونة العائمة']] : [])])}
       ${menuGroup('الحساب', [['pass', 'key', 'تغيير كلمة المرور'], ['invite', 'users', 'دعوة كابتن']])}
       ${menuGroup('الإشعارات', [['notifs', 'inbox', 'الإشعارات'], ['notifOn', 'bell', 'تفعيل إشعارات الجهاز'], ['sndTest', 'bell', 'جرّب نغمة الطلب']])}
       ${helpGroups()}${dangerGroup()}`;
@@ -158,7 +158,7 @@ const Captain = {
       seen: () => { DB.tx(db => { db.trips.find(x => x.id === t.id).capSeen = true; }); this.render(true); },
       call: () => callInfo(U(t.riderId)), chat: () => chat(t, 'captain'),
       notifs: () => { const L = DB.data.notifs.filter(n => n.target === 'all' || n.target === 'captains' || n.target === me.id); sheet(L.map(n => `<div class="card nt"><b>${esc(n.title)}</b><p>${esc(n.body)}</p><small class="mute">${ago(n.at)}</small></div>`).join('') || '<div class="empty">لا توجد إشعارات</div>', { title: 'الإشعارات' }); DB.tx(db => { db.users.find(u => u.id === me.id).notifSeen = now(); }); },
-      topup: () => topupForm(me), support: () => supportForm(me), pass: () => passForm(me), notifOn: () => Notify.enable(), sndTest: () => Notify.test(), sndOn: () => { Notify.test(); setTimeout(() => this.render(true), 300); },
+      topup: () => topupForm(me), support: () => supportForm(me), pass: () => passForm(me), notifOn: () => Notify.enable(), sndTest: () => Notify.test(), autoOpen: () => Extras.autoOpenSheet(), sndOn: () => { Notify.test(); setTimeout(() => this.render(true), 300); },
       goal: () => Extras.goalForm(me),
       logout: () => { DB.tx(db => { const u = db.users.find(x => x.id === me.id); if (u.online) { u.online = false; const s = (u.sessions || [])[u.sessions.length - 1]; if (s && !s.end) s.end = now(); } }); App.logout(); },
     };

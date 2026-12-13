@@ -4,7 +4,7 @@
    تشتغل فقط داخل التطبيق الأصلي، وبالمتصفح ما بتعمل شي */
 const Native = {
   on: !!(window.Capacitor && Capacitor.isNativePlatform && Capacitor.isNativePlatform()),
-  active: true, ready: false, RING_ID: 7001, watcher: null,
+  active: true, ready: false, RING_ID: 7001, watcher: null, overlayOk: null,
   get LN() { return Capacitor.Plugins.LocalNotifications; },
   get BG() { return Capacitor.Plugins.BackgroundGeolocation; },
   idOf(key) { let h = 0; for (const c of String(key)) h = (h * 31 + c.charCodeAt(0)) | 0; return Math.abs(h % 2000000000) + 10000; },
@@ -19,7 +19,8 @@ const Native = {
         await this.LN.createChannel({ id: 'admin', name: 'إشعارات BOB CAR', description: 'عروض وتنبيهات من الإدارة', importance: 4, visibility: 1, sound: 'chime.wav', vibration: true });
       }
     } catch (e) { console.warn('notifications', e); }
-    try { Capacitor.Plugins.App.addListener('appStateChange', s => { this.active = s.isActive; if (s.isActive) { this.cancelRing(); this.cancelCaptainReminders(); } else this.scheduleCaptainReminders(); }); } catch (e) { }
+    try { Capacitor.Plugins.App.addListener('appStateChange', s => { this.active = s.isActive; if (s.isActive) { this.cancelRing(); this.cancelCaptainReminders(); this.checkOverlay(); } else this.scheduleCaptainReminders(); }); } catch (e) { }
+    this.checkOverlay();
     this.cancelCaptainReminders(); setTimeout(() => this.syncMarketing(), 3000);
   },
   /* الأيقونة العائمة (أندرويد): بتطلع فوق الشاشة الرئيسية لما تطلع من التطبيق */
@@ -27,6 +28,10 @@ const Native = {
   async bubbleStatus() { try { return await Capacitor.Plugins.BobBubble.status(); } catch (e) { return { allowed: false, enabled: false }; } },
   async bubbleSet(on) { try { await Capacitor.Plugins.BobBubble.setEnabled({ on }); if (on && !(await this.bubbleStatus()).allowed) await Capacitor.Plugins.BobBubble.request(); } catch (e) { } },
   bubbleOnline(on) { if (!this.canBubble() || this._bon === on) return; this._bon = on; Capacitor.Plugins.BobBubble.setOnline({ on }).catch(() => { }); },
+  /* فتح التطبيق لحاله على طلب الرحلة (أندرويد): بيحتاج إذن «الظهور فوق التطبيقات الأخرى» */
+  async checkOverlay() { if (!this.canBubble() || APP !== 'captain') return; const ok = !!(await this.bubbleStatus()).allowed; if (ok !== this.overlayOk) { this.overlayOk = ok; try { App.mod && App.mod.refresh && App.mod.refresh(); } catch (e) { } } },
+  async askOverlay() { try { await Capacitor.Plugins.BobBubble.request(); } catch (e) { } },
+  wake() { if (!this.canBubble() || APP !== 'captain') return; Capacitor.Plugins.BobBubble.wake().catch(() => { }); },
   async askNotif() { try { const r = await this.LN.requestPermissions(); return r.display; } catch (e) { return 'denied'; } },
   /* إشعار جهاز حقيقي: دائماً للرنّة، ولغيرها لما يكون التطبيق بالخلفية */
   notify(e) {
@@ -41,7 +46,7 @@ const Native = {
   startRing(e) {
     this.ringE = e; if (this.ringOn) return; this.ringOn = true;
     const post = () => this.LN.schedule({ notifications: [{ id: this.RING_ID, title: e.title, body: e.body, channelId: 'ride_requests', sound: 'ring.wav', smallIcon: 'ic_stat_q', iconColor: '#0C5235', ongoing: true, autoCancel: true }] }).catch(() => { });
-    if (!this.active) post();
+    if (!this.active) { post(); this.wake(); }
     this.ringIv = setInterval(() => { if (!this.active) post(); }, 4000);
   },
   cancelRing() { this.LN && this.LN.cancel({ notifications: [{ id: this.RING_ID }] }).catch(() => { }); },
@@ -80,6 +85,7 @@ const Native = {
     } catch (e) { console.warn('background', e); }
   },
 };
+window.Native = Native; // حتى باقي ملفات التطبيق تشوفه (window.Native)
 if (Native.on) {
   // ربط مع نظام الإشعارات الموجود بالتطبيق
   const show = Notify.show.bind(Notify), stop = Notify.stopRing.bind(Notify);

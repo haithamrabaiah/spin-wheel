@@ -32,6 +32,14 @@ public class BubblePlugin extends Plugin {
     }
 
     @PluginMethod
+    public void wake(PluginCall call) {
+        JSObject r = new JSObject();
+        r.put("ok", Bubble.wake(getContext()));
+        r.put("allowed", Bubble.allowed(getContext()));
+        call.resolve(r);
+    }
+
+    @PluginMethod
     public void setOnline(PluginCall call) {
         Bubble.setOnline(getContext(), Boolean.TRUE.equals(call.getBoolean("on", false)));
         call.resolve();

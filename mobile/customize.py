@@ -33,8 +33,11 @@ def stat_icon(size):  # أيقونة الإشعار الصغيرة: علامة �
 # ---------- كود أصلي: العلامة المائية بشاشة التطبيقات المفتوحة + الأيقونة العائمة (أندرويد) ----------
 MAIN_ACTIVITY = """package PKG;
 
+import android.content.Intent;
 import android.graphics.Color;
+import android.os.Build;
 import android.os.Bundle;
+import android.view.WindowManager;
 import android.view.View;
 import android.view.ViewGroup;
 import android.widget.ImageView;
@@ -47,6 +50,28 @@ public class MainActivity extends BridgeActivity {
     public void onCreate(Bundle savedInstanceState) {
         registerPlugin(BubblePlugin.class);
         super.onCreate(savedInstanceState);
+        wakeFor(getIntent());
+    }
+
+    // طلب رحلة جديد والتطبيق مسكّر: التطبيق بيفتح لحاله فوق شاشة القفل وبيضوّي الشاشة
+    @Override
+    protected void onNewIntent(Intent intent) {
+        super.onNewIntent(intent);
+        wakeFor(intent);
+    }
+
+    private void wakeFor(Intent i) {
+        if (i == null || !i.getBooleanExtra("bobOffer", false)) return;
+        i.removeExtra("bobOffer");
+        if (Build.VERSION.SDK_INT >= 27) { setShowWhenLocked(true); setTurnScreenOn(true); }
+        else getWindow().addFlags(WindowManager.LayoutParams.FLAG_SHOW_WHEN_LOCKED | WindowManager.LayoutParams.FLAG_TURN_SCREEN_ON);
+        getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
+    }
+
+    private void unwake() {
+        if (Build.VERSION.SDK_INT >= 27) { setShowWhenLocked(false); setTurnScreenOn(false); }
+        else getWindow().clearFlags(WindowManager.LayoutParams.FLAG_SHOW_WHEN_LOCKED | WindowManager.LayoutParams.FLAG_TURN_SCREEN_ON);
+        getWindow().clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
     }
 
     // لما يطلع المستخدم من التطبيق: شعار BOB CAR يغطي الشاشة (هو اللي بيبين بقائمة التطبيقات المفتوحة)
@@ -77,6 +102,7 @@ public class MainActivity extends BridgeActivity {
     @Override
     public void onStop() {
         super.onStop();
+        unwake();
         Bubble.show(this);
     }
 
@@ -97,6 +123,9 @@ import android.graphics.Color;
 import android.graphics.PixelFormat;
 import android.graphics.drawable.GradientDrawable;
 import android.os.Build;
+import android.os.Handler;
+import android.os.Looper;
+import android.os.PowerManager;
 import android.provider.Settings;
 import android.util.DisplayMetrics;
 import android.view.Gravity;
@@ -207,6 +236,45 @@ public final class Bubble {
         try { wm.addView(box, lp); view = box; } catch (Exception e) { view = null; dot = null; }
     }
 
+    /** طلب رحلة جديد: نضوّي الشاشة ونفتح التطبيق على الطلب (بيحتاج إذن «الظهور فوق التطبيقات») */
+    @SuppressWarnings("deprecation")
+    static boolean wake(Context ctx) {
+        final Context c = ctx.getApplicationContext();
+        try {
+            PowerManager pm = (PowerManager) c.getSystemService(Context.POWER_SERVICE);
+            if (pm != null) pm.newWakeLock(PowerManager.SCREEN_BRIGHT_WAKE_LOCK | PowerManager.ACQUIRE_CAUSES_WAKEUP | PowerManager.ON_AFTER_RELEASE, "bobcar:offer").acquire(10000);
+        } catch (Exception ignored) {}
+        final Intent open = c.getPackageManager().getLaunchIntentForPackage(c.getPackageName());
+        if (open == null) return false;
+        open.putExtra("bobOffer", true);
+        open.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_REORDER_TO_FRONT | Intent.FLAG_ACTIVITY_SINGLE_TOP);
+        new Handler(Looper.getMainLooper()).post(new Runnable() {
+            @Override
+            public void run() {
+                // أندرويد 15 وأحدث: لازم يكون في نافذة عائمة ظاهرة عشان يسمح يفتح التطبيق من الخلفية، فبنحط نقطة شفافة صغيرة للحظة
+                View pixel = null;
+                final WindowManager wm = (WindowManager) c.getSystemService(Context.WINDOW_SERVICE);
+                if (view == null && allowed(c) && wm != null) {
+                    try {
+                        int type = Build.VERSION.SDK_INT >= 26 ? WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY : WindowManager.LayoutParams.TYPE_PHONE;
+                        WindowManager.LayoutParams lp = new WindowManager.LayoutParams(1, 1, type,
+                                WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE | WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE, PixelFormat.TRANSLUCENT);
+                        lp.gravity = Gravity.TOP | Gravity.START;
+                        pixel = new View(c);
+                        wm.addView(pixel, lp);
+                    } catch (Exception e) { pixel = null; }
+                }
+                try { c.startActivity(open); } catch (Exception ignored) {}
+                final View px = pixel;
+                if (px != null) new Handler(Looper.getMainLooper()).postDelayed(new Runnable() {
+                    @Override
+                    public void run() { try { wm.removeView(px); } catch (Exception ignored) {} }
+                }, 3000);
+            }
+        });
+        return true;
+    }
+
     static void hide(Context ctx) {
         if (view == null) return;
         WindowManager wm = (WindowManager) ctx.getApplicationContext().getSystemService(Context.WINDOW_SERVICE);
@@ -247,6 +315,14 @@ public class BubblePlugin extends Plugin {
             getContext().startActivity(i);
         }
         call.resolve();
+    }
+
+    @PluginMethod
+    public void wake(PluginCall call) {
+        JSObject r = new JSObject();
+        r.put("ok", Bubble.wake(getContext()));
+        r.put("allowed", Bubble.allowed(getContext()));
+        call.resolve(r);
     }
 
     @PluginMethod

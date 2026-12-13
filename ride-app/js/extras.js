@@ -137,4 +137,15 @@ Extras.bubbleSheet = async function () {
   };
 };
 sharedSettings.bubble = () => Extras.bubbleSheet();
+/* ---------- فتح التطبيق لحاله لما يجي طلب (تطبيق الكابتن على أندرويد) ---------- */
+const canAutoOpen = () => canBubble() && APP === 'captain';
+Extras.autoOpenSheet = async function () {
+  if (!canAutoOpen()) return toast('هالميزة بتشتغل بتطبيق الكابتن على أندرويد', 'bad');
+  await Native.checkOverlay(); const ok = Native.overlayOk;
+  const s = sheet(`<div class="center"><div class="okc sm">${ic('bell', 30, 2)}</div></div>
+    <p>لما تكون «نشط» ويجيك طلب رحلة والتطبيق مش مفتوح، التطبيق بيفتح لحاله على الطلب وبتضوي الشاشة، حتى لو كانت مقفولة.</p>
+    <p class="mute sm">عشان يشتغل: اسمح لـ BOB CAR «بالظهور فوق التطبيقات الأخرى»، وخليك نشط، وما تسكّر التطبيق من قائمة التطبيقات المفتوحة.</p>
+    ${ok ? '<div class="alert ok">✅ مفعّل. التطبيق رح يفتح لحاله لما يجي طلب.</div>' : '<button class="btn lime" id="aoT">السماح بفتح التطبيق تلقائياً</button>'}`, { title: 'فتح التطبيق عند الطلب' });
+  const b = $('#aoT'); if (b) b.onclick = async () => { await Native.askOverlay(); s.close(); toast('فعّل «الظهور فوق التطبيقات» لـ BOB CAR وارجع للتطبيق'); };
+};
 
