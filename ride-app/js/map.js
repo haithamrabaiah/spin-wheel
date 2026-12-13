@@ -112,6 +112,28 @@ const Geo = {
     if (!r) { const path = [a, { lat: a.lat, lng: b.lng }, b]; const km = pathKm(path); r = { path, km, mins: etaMin(km) }; }
     r.km = r3(r.km); this.cache[k] = r; return r;
   },
+  /* مسار السيارة على الشارع بين نقطتين (لتحريك السيارة على الطريق بالضبط). يرجّع null إذا ما في خدمة طرق */
+  async snap(a, b) {
+    if (Maps.mode !== 'osm') return null;
+    try {
+      const base = (S().routeUrl || 'https://router.project-osrm.org').replace(/\/$/, '');
+      const j = await Geo.polite('route', () => Geo.get(`${base}/route/v1/driving/${a.lng.toFixed(6)},${a.lat.toFixed(6)};${b.lng.toFixed(6)},${b.lat.toFixed(6)}?overview=full&geometries=geojson&steps=false`));
+      const rt = j && j.routes && j.routes[0]; if (!rt || !rt.geometry) return null;
+      const path = rt.geometry.coordinates.map(c => ({ lat: c[1], lng: c[0] }));
+      return path.length ? path : null;
+    } catch (e) { return null; }
+  },
+  /* مطابقة آخر نقاط GPS مع الشوارع (بيعرف الشارع الصح حتى لو GPS مش دقيق) */
+  async match(pts) {
+    if (Maps.mode !== 'osm' || pts.length < 2) return null;
+    try {
+      const base = (S().routeUrl || 'https://router.project-osrm.org').replace(/\/$/, '');
+      const c = pts.map(p => `${p.lng.toFixed(6)},${p.lat.toFixed(6)}`).join(';'), rad = pts.map(() => 30).join(';');
+      const j = await Geo.polite('route', () => Geo.get(`${base}/match/v1/driving/${c}?overview=full&geometries=geojson&radiuses=${rad}&gaps=ignore&tidy=true`));
+      const mt = j && j.matchings && j.matchings[j.matchings.length - 1];
+      return mt && mt.geometry ? mt.geometry.coordinates.map(q => ({ lat: q[1], lng: q[0] })) : null;
+    } catch (e) { return null; }
+  },
   async search(q) {
     q = q.trim(); if (!q) return []; // بدون قائمة أماكن جاهزة: النتائج بتطلع بس بعد الكتابة
     const local = PLACES.filter(p => p.name.includes(q)).map(p => ({ ...p }));
@@ -330,10 +352,56 @@ class MapView {
       else { m.s = document.createElementNS('http://www.w3.org/2000/svg', 'g'); m.s.innerHTML = MapView.mkSvg(kind, label); this.gM.appendChild(m.s); }
     }
     if (m.kind !== kind) { m.kind = kind; if (m.g) m.g.setIcon(this.gIcon(m)); else if (m.ml) { m.e.innerHTML = this.mEl(kind, label).innerHTML; } else if (m.o) { m.o.setIcon(this.oIcon(kind, label)); m.s = m.o.getElement(); } else m.s.innerHTML = MapView.mkSvg(kind, label); }
+    if (kind.startsWith('car') && Maps.mode === 'osm') return this.roadTo(m, pos);
     if (pos.h != null) m.tgt.h = pos.h;
     else if (hav(m.tgt, pos) > 0.003) m.tgt.h = bearing(m.tgt, pos);
     m.tgt.lat = pos.lat; m.tgt.lng = pos.lng;
     if (!kind.startsWith('car')) { m.cur = { ...m.tgt }; }
+  }
+  /* ===== تحريك السيارة على الشارع =====
+     - كل موقع جديد: بنجيب مسار الشارع من مكان السيارة الحالي للموقع الجديد، والسيارة بتمشي عليه نقطة نقطة.
+     - الاتجاه من اتجاه الشارع نفسه، فما بتلف السيارة عشوائي.
+     - تحركات GPS الصغيرة (أقل من 12 متر) بنتجاهلها عشان السيارة ما ترجف وهي واقفة. */
+  roadTo(m, pos) {
+    const p = { lat: pos.lat, lng: pos.lng }, t = performance.now();
+    m.gap = m.lastAt ? Math.min(5000, Math.max(900, t - m.lastAt)) : 1500; m.lastAt = t;
+    const ref = m.end || m.cur;
+    if (m.end && hav(ref, p) < 0.012) return; // رجفة GPS
+    m.want = p;
+    if (!m.busy) this.followNext(m);
+  }
+  async followNext(m) {
+    const to = m.want; if (!to) return; m.want = null; m.busy = true;
+    const from = { lat: m.cur.lat, lng: m.cur.lng }, straight = hav(from, to);
+    m.raw = [...(m.raw || []).filter(q => hav(q, to) < 1.5), to].slice(-5);
+    let path = null;
+    // 1) مطابقة آخر 5 نقاط مع الشوارع، وبناخد الجزء اللي قدّام السيارة
+    if (m.raw.length >= 2 && straight < 1.5) path = MapView.tail(await Geo.match(m.raw), from);
+    // 2) أو مسار الشارع من مكان السيارة للنقطة الجديدة
+    if (!path && straight < 3) path = await Geo.snap(m.raw.length === 1 ? to : from, to);
+    // المسار غريب (لفّة طويلة بسبب شارع باتجاه واحد أو خطأ) -> خط مباشر قصير
+    if (path && straight > 0.012 && pathKm(path) > straight * 2.5 + 0.08) path = null;
+    if (!path) path = straight > 0.012 ? [from, to] : [to];
+    if (!this.alive || !this.mk || !Object.values(this.mk).includes(m)) return;
+    const startOnRoad = path[0];
+    if (!m.track) { m.cur.lat = startOnRoad.lat; m.cur.lng = startOnRoad.lng; if (m.raw.length === 1) path = [startOnRoad]; } // أول ظهور: السيارة بتطلع على الشارع مباشرة
+    else if (hav(from, startOnRoad) > 0.004) path = [from, ...path]; // نكمل من مكان السيارة بدون قفزة
+    const km = pathKm(path);
+    m.track = { path, km, t0: performance.now(), dur: km < 0.004 ? 400 : m.gap || 1500 };
+    m.end = path[path.length - 1];
+    m.busy = false;
+    if (m.want) this.followNext(m);
+  }
+  // الجزء من المسار اللي بعد أقرب نقطة لمكان السيارة (null إذا السيارة مش على هالمسار)
+  static tail(g, p) {
+    if (!g || g.length < 2) return null;
+    const cs = Math.cos(p.lat * Math.PI / 180); let best = null;
+    for (let i = 1; i < g.length; i++) {
+      const a = g[i - 1], b = g[i], x = (b.lng - a.lng) * cs, y = b.lat - a.lat, px = (p.lng - a.lng) * cs, py = p.lat - a.lat, L = x * x + y * y;
+      const t = L ? Math.max(0, Math.min(1, (px * x + py * y) / L)) : 0, d = Math.hypot(px - t * x, py - t * y) * 111320;
+      if (!best || d < best.d) best = { d, i, q: { lat: a.lat + (b.lat - a.lat) * t, lng: a.lng + (b.lng - a.lng) * t } };
+    }
+    return best.d > 25 ? null : [best.q, ...g.slice(best.i)];
   }
   static mkSvg(k, label) {
     // مجسم السيارة (صورة من فوق) وبيلف حسب اتجاه الكابتن
@@ -423,7 +491,11 @@ class MapView {
   }
   frame(dt) {
     for (const m of Object.values(this.mk)) {
-      if (m.kind.startsWith('car')) {
+      if (m.kind.startsWith('car') && m.track) {
+        const tr = m.track, f = Math.min(1, (performance.now() - tr.t0) / tr.dur), p = along(tr.path, f);
+        if (p) { m.cur.lat = p.lat; m.cur.lng = p.lng; if (tr.km > 0.004 && f < 1) m.tgt.h = p.h; }
+        let dh = ((m.tgt.h || 0) - (m.cur.h || 0) + 540) % 360 - 180; m.cur.h = ((m.cur.h || 0) + dh * Math.min(1, dt * 6) + 360) % 360;
+      } else if (m.kind.startsWith('car')) {
         const k = Math.min(1, dt * 3);
         m.cur.lat += (m.tgt.lat - m.cur.lat) * k; m.cur.lng += (m.tgt.lng - m.cur.lng) * k;
         let dh = ((m.tgt.h || 0) - (m.cur.h || 0) + 540) % 360 - 180; m.cur.h = ((m.cur.h || 0) + dh * Math.min(1, dt * 5) + 360) % 360;
