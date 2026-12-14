@@ -24,7 +24,7 @@ const Cloud = (() => {
   const app = firebase.initializeApp(cfg);
   const auth = firebase.auth(), fs = firebase.firestore();
   const emu = window.QCAR_EMU;
-  if (emu) { auth.useEmulator('http://' + emu.auth); fs.useEmulator(emu.host, emu.fsPort); }
+  if (emu) { auth.useEmulator('http://' + emu.auth); fs.useEmulator(emu.host, emu.fsPort); auth.settings.appVerificationDisabledForTesting = true; }
   const FV = firebase.firestore.FieldValue;
 
   /* ---------- تحويل البيانات (القيم المركبة بتنحفظ كنص JSON عشان Firestore ما بيقبل قوائم داخل قوائم) ---------- */
@@ -274,6 +274,7 @@ const Cloud = (() => {
       C.user = u; await start();
       const me = meUser();
       if (!me) { App.uid = null; LS.del(App.skey); return this.signOut(); }
+      if (needPhone(me) && !(await phoneGate(me))) { App.uid = null; LS.del(App.skey); return; }
       App.uid = me.id; LS.set(App.skey, me.id);
     },
     async signOut() {
@@ -285,6 +286,77 @@ const Cloud = (() => {
     push: () => push(),
     _state: C,
   };
+
+  /* ---------- تأكيد رقم الهاتف برسالة SMS (Firebase Phone Auth) ----------
+     بيشتغل بس لما الإدارة تفعّله من الإعدادات. الرقم اللي بنأكده هو نفس رقم الحساب، فما حدا بيقدر يسجّل برقم مش إله. */
+  const intl = p => '+962' + normPhone(p).replace(/^0/, '');
+  const needPhone = me => !!(me && me.role !== 'admin' && DB.data.settings && DB.data.settings.smsVerify && auth.currentUser && !auth.currentUser.phoneNumber && !me.phoneOk);
+  const smsErr = e => ({
+    'auth/invalid-verification-code': 'الرمز غير صحيح. تأكد منه وجرّب مرة ثانية.',
+    'auth/code-expired': 'انتهت صلاحية الرمز. اطلب رمز جديد.',
+    'auth/too-many-requests': 'محاولات كثيرة. استنى شوي وجرّب مرة ثانية.',
+    'auth/credential-already-in-use': 'هالرقم مأكّد على حساب ثاني. تواصل مع الدعم.',
+    'auth/account-exists-with-different-credential': 'هالرقم مأكّد على حساب ثاني. تواصل مع الدعم.',
+    'auth/provider-already-linked': 'رقمك مأكّد من قبل.',
+    'auth/invalid-phone-number': 'رقم الهاتف غير صحيح.',
+    'auth/quota-exceeded': 'خدمة الرسائل وصلت حدها اليوم. جرّب بكرا أو تواصل مع الدعم.',
+    'auth/billing-not-enabled': 'خدمة الرسائل مش مفعّلة لسا. تواصل مع الإدارة.',
+    'auth/operation-not-allowed': 'خدمة الرسائل مش مفعّلة لسا. تواصل مع الإدارة.',
+    'auth/captcha-check-failed': 'صار خطأ بالتحقق. حدّث الصفحة وجرّب مرة ثانية.',
+    'auth/network-request-failed': 'ما في اتصال بالإنترنت.',
+  })[e && e.code] || 'صار خطأ بإرسال الرسالة. جرّب مرة ثانية.';
+  function phoneGate(me) {
+    return new Promise(done => {
+      const r = $('#root'); let conf = null, verifier = null, wait = 0, tm = null;
+      const phone = normPhone(me.phone);
+      const draw = (err = '') => {
+        r.innerHTML = `<div class="auth"><div class="pvic">${ic('msg', 34, 2)}</div><h1>تأكيد رقم الهاتف</h1>
+          <p class="mute">${conf ? 'بعتنالك رسالة فيها رمز من 6 أرقام على' : 'عشان نتأكد إن الرقم إلك، رح نبعتلك رسالة فيها رمز على'} <b class="num" dir="ltr">${esc(phone)}</b></p>
+          ${err ? `<div class="alert bad" role="alert">${esc(err)}</div>` : ''}
+          ${conf ? `<form id="pvf" class="form"><input id="pvc" class="pvcode num" inputmode="numeric" autocomplete="one-time-code" maxlength="6" dir="ltr" placeholder="••••••" aria-label="رمز التحقق"><button class="btn lime" id="pvok">تأكيد</button></form>
+            <button type="button" class="lnk" id="pvre" ${wait > 0 ? 'disabled' : ''}>${wait > 0 ? `إعادة الإرسال بعد <span class="num">${wait}</span> ثانية` : 'ما وصلتني الرسالة، ابعت مرة ثانية'}</button>`
+          : `<button class="btn lime" id="pvsend">ابعتلي الرمز</button>`}
+          <button type="button" class="lnk red-t" id="pvout">تسجيل الخروج</button><div id="pvcap"></div></div>`;
+        const send = $('#pvsend') || $('#pvre'); if (send) send.onclick = sendCode;
+        $('#pvout').onclick = async () => { clearInterval(tm); await api.signOut(); done(false); };
+        const f = $('#pvf'); if (f) { const i = $('#pvc'); i.focus(); i.oninput = () => { i.value = i.value.replace(/\D/g, '').slice(0, 6); if (i.value.length === 6) f.requestSubmit ? f.requestSubmit() : f.onsubmit(new Event('submit')); }; f.onsubmit = check; }
+      };
+      async function sendCode() {
+        const b = $('#pvsend') || $('#pvre'); if (b) { b.disabled = true; b.innerHTML = '<span class="spin sm"></span>'; }
+        try {
+          if (!verifier) verifier = new firebase.auth.RecaptchaVerifier('pvcap', { size: 'invisible' });
+          conf = await auth.currentUser.linkWithPhoneNumber(intl(phone), verifier);
+          wait = 60; clearInterval(tm); tm = setInterval(() => { wait--; const x = $('#pvre'); if (x) { x.disabled = wait > 0; x.innerHTML = wait > 0 ? `إعادة الإرسال بعد <span class="num">${wait}</span> ثانية` : 'ما وصلتني الرسالة، ابعت مرة ثانية'; } if (wait <= 0) clearInterval(tm); }, 1000);
+          draw();
+        } catch (e) {
+          console.warn('sms', e.code || e);
+          if (e.code === 'auth/provider-already-linked') { clearInterval(tm); return done(true); }
+          try { verifier && verifier.clear(); } catch (x) { } verifier = null; draw(smsErr(e));
+        }
+      }
+      async function check(e) {
+        e && e.preventDefault && e.preventDefault();
+        const v = ($('#pvc') || {}).value || ''; if (v.length !== 6) return draw('اكتب الرمز كامل (6 أرقام).');
+        const b = $('#pvok'); if (b) { b.disabled = true; b.innerHTML = '<span class="spin sm"></span>'; }
+        try {
+          await conf.confirm(v); clearInterval(tm);
+          DB.tx(db => { const u = db.users.find(x => x.id === me.id); if (u) u.phoneOk = now(); });
+          toast('تم تأكيد رقمك ✅', 'ok'); done(true);
+        } catch (err) {
+          console.warn('sms confirm', err.code || err);
+          // الرمز صح بس الرقم مربوط بحساب دخول ثاني لنفس الشخص (مثلاً عنده حساب راكب وكابتن، أو الإدارة غيّرت كلمة مروره): الرقم إله فعلاً
+          if (err.code === 'auth/credential-already-in-use' || err.code === 'auth/account-exists-with-different-credential') {
+            clearInterval(tm); DB.tx(db => { const u = db.users.find(x => x.id === me.id); if (u) u.phoneOk = now(); });
+            toast('تم تأكيد رقمك ✅', 'ok'); return done(true);
+          }
+          draw(smsErr(err));
+        }
+      }
+      draw();
+    });
+  }
+  api.phoneGate = me => needPhone(me) ? phoneGate(me) : Promise.resolve(true);
+  api.needPhone = needPhone;
 
   /* ---------- ربط شاشات الدخول ---------- */
   const baseLogin = Auth.login;
@@ -303,6 +375,7 @@ const Cloud = (() => {
       const u = r.user, msg = { pending: 'حسابك قيد المراجعة، سيتم تفعيله عند موافقة الإدارة.', rejected: 'تم رفض طلب التسجيل. تواصل مع الدعم.', banned: 'هذا الحساب موقوف. تواصل مع الدعم.', deleted: 'هذا الحساب محذوف.' }[u.status];
       if (msg) { await api.signOut(); return this.go('login', { err: msg, reg: { phone: p } }); }
       if (APP !== 'all' && u.role !== APP) { await api.signOut(); return this.go('login', { err: 'رقم الهاتف أو كلمة المرور غير صحيحة', reg: { phone: p } }); }
+      if (!(await api.phoneGate(u))) return this.go('login', { reg: { phone: p } });
       App.login(u.id);
     });
   };

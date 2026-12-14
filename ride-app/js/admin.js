@@ -209,7 +209,11 @@ const Admin = {
       <p class="mute sm">بدون رسوم إلغاء على الراكب.</p>
       <b class="lime-t">مزود المسارات</b>${fld('رابط خادم OSRM', 'f_routeUrl', s.routeUrl || 'https://router.project-osrm.org', '', 'text')}<small class="mute">الخادم العام المجاني للتجربة فقط وبطلب واحد بالثانية. للتشغيل الفعلي استخدم خادم OSRM خاص.</small>
       <button class="btn lime">حفظ الإعدادات</button></form>
-    <div class="card"><div class="row between"><b class="row gap lime-t">${ic('wallet', 22)} <span class="ink">رصيد رسائل التحقق (OTP)</span></b><button class="lnk" data-a="otpBal">${ic('refresh', 16)} تحديث</button></div><hr><p class="red-t" id="otpBal">تعذر جلب الرصيد الآن</p><small class="mute">يحتاج ربط مزود رسائل SMS عبر الخادم.</small></div>
+    <div class="card"><b class="row gap lime-t">${ic('msg', 22)} <span class="ink">تأكيد رقم الهاتف برسالة SMS</span></b><hr>
+      <p class="mute sm">لما يكون مفعّل: كل راكب أو كابتن بيوصله رمز برسالة على رقمه أول مرة بيدخل، وما بيفوت قبل ما يكتبه. هيك ما حدا بيقدر يسجّل برقم مش إله.</p>
+      <p class="sm ${s.smsVerify ? 'green-t' : 'red-t'}">${s.smsVerify ? '● مفعّل' : '● مش مفعّل'}</p>
+      <p class="alert bad sm">⚠️ لا تفعّله قبل ما تفعّل خدمة الرسائل بـ«فايربيس» (الخطة المدفوعة)، وإلا ما حدا رح يقدر يدخل.</p>
+      <button class="btn ${s.smsVerify ? 'ghost' : 'lime'}" data-a="smsToggle">${s.smsVerify ? 'إيقاف تأكيد الرقم' : 'تفعيل تأكيد الرقم'}</button></div>
     <form id="mk" class="card form"><b class="row gap">${ic('map', 22)} خرائط Google</b><p class="mute sm">${Maps.google ? '<span class="green-t">● خرائط Google تعمل</span>' : Maps.mode === 'osm' ? '<span class="green-t">● تعمل خرائط OpenStreetMap المجانية</span>. لخرائط Google أدخل المفتاح (Maps JavaScript وRoutes وPlaces (New) وGeocoding).' : 'تعمل الخريطة البديلة المرسومة (تعذر تحميل OpenStreetMap). أدخل مفتاح Google أو تحقق من الاتصال.'}</p>${fld('مفتاح API', 'f_mapsKey', s.mapsKey, 'KEY', 'text')}<button class="btn ghost">حفظ وإعادة التحميل</button></form>`;
   },
   p_commissions() {
@@ -400,7 +404,7 @@ const Admin = {
       if (a === 'closeMenu') { $('#drawer').classList.remove('open'); $('#dbg').classList.remove('open'); }
       if (a === 'logout') App.logout();
       if (a === 'trPrev') { st.trP--; this.render(true); } if (a === 'trNext') { st.trP++; this.render(true); }
-      if (a === 'otpBal') { const el = $('#otpBal'); el.textContent = 'جاري التحديث…'; el.className = 'mute'; setTimeout(() => { el.textContent = 'تعذر جلب الرصيد الآن'; el.className = 'red-t'; }, 1200); }
+      if (a === 'smsToggle') { (async () => { const on = !S().smsVerify; if (on && !(await ask('تفعيل تأكيد الرقم؟', 'تأكد إنك فعّلت خدمة الرسائل بفايربيس قبل. بعد التفعيل، كل راكب وكابتن رح يطلب منه رمز برسالة أول مرة بيدخل.', 'تفعيل'))) return; DB.tx(db => { db.settings.smsVerify = on; }); toast(on ? 'تم تفعيل تأكيد الرقم' : 'تم إيقاف تأكيد الرقم', 'ok'); this.render(true); })(); }
     }
   },
   async test(k) {

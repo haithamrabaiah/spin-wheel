@@ -587,3 +587,7 @@ img.nb-ic{width:22px;height:22px;border-radius:6px;display:block;border:0}
 .onsw.off .onsw-k{background:#c8ccca}
 .onsw.off .onsw-k i{inset-inline-start:4px}
 .onsw + .alert, .onsw + .tri{margin-top:12px}
+/* تأكيد رقم الهاتف برسالة SMS */
+.pvic{width:72px;height:72px;border-radius:24px;background:var(--lime);color:var(--limeI);display:grid;place-items:center;margin:8px 0 14px}
+.pvcode{width:100%;height:68px;text-align:center;letter-spacing:12px;font:600 30px var(--m);background:var(--s1);border:1px solid var(--line);border-radius:18px;color:var(--ink)}
+#pvcap{min-height:1px}
