@@ -43,7 +43,7 @@ const Captain = {
     if (!force && sig === st.sig) return this.live(t, o, me);
     st.sig = sig; $('#page').hidden = true; $('#panel').hidden = false;
     const P = $('#panel'), s = this.stats(me);
-    const statRow = `<div class="tri"><div class="card st"><small>أرباح اليوم</small><b class="num">${n3(s.earn)}</b></div><div class="card st"><small>رحلات اليوم</small><b class="num">${s.n}</b></div><div class="card st"><small>التقييم</small><b class="num">★ ${me.rating || 5}</b></div></div>${Extras.goalCard(me, s.earn)}`;
+    const statRow = `<div class="tri"><div class="card st"><small>أرباح اليوم</small><b class="num">${n3(s.earn)}</b></div><div class="card st"><small>رحلات اليوم</small><b class="num">${s.n}</b></div><div class="card st"><small>التقييم</small><b class="num">★ ${me.rating || 5}</b></div></div>`;
     Extras.goalCheck(me, s.earn);
     if (o) {
       const pk = roadKm(me.loc, o.from);
@@ -148,7 +148,7 @@ const Captain = {
         if (!me.online && !capCanWork(me)) return toast(NO_BAL, 'bad');
         if (me.online && t && ACTIVE.includes(t.status)) return toast('أنهِ الرحلة الحالية أولاً', 'bad');
         DB.tx(db => { const u = db.users.find(x => x.id === me.id); u.online = !u.online; u.lastSeen = now(); u.sessions = u.sessions || []; if (u.online) u.sessions.push({ start: now(), end: null }); else { const s = u.sessions[u.sessions.length - 1]; if (s && !s.end) s.end = now(); } });
-        toast(U(me.id).online ? 'أنت الآن نشط' : 'أنت الآن غير نشط'); this.render(true);
+        this.render(true);
       },
       radMinus: () => this.setRadius(me, -0.5), radPlus: () => this.setRadius(me, 0.5),
       locate: () => { this.map.hold = 0; this.map.fk = null; this.render(true); },
