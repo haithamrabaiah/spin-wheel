@@ -5,7 +5,7 @@ const Captain = {
     this.root = root; this.st.tab = 'home'; this.st.sig = '';
     const me = App.me(); if (!me.loc) DB.tx(db => { db.users.find(u => u.id === me.id).loc = jitter(C0, 1); });
     root.innerHTML = `<div class="shell"><div class="mapbox" id="mapEl"></div>
-      <div class="topov"><button class="icbtn fab" data-a="locate" aria-label="موقعي">${ic('crosshair', 22)}</button><span class="hchip" id="hchip" hidden><i></i>أماكن الطلب اليوم</span><button class="icbtn fab" data-a="goSettings" aria-label="الإعدادات">${ic('settings', 22)}<i class="badge" id="nb" hidden></i></button></div>
+      <div class="topov"><button class="icbtn fab" data-a="locate" aria-label="موقعي">${ic('crosshair', 22)}</button><span></span><button class="icbtn fab" data-a="goSettings" aria-label="الإعدادات">${ic('settings', 22)}<i class="badge" id="nb" hidden></i></button></div>
       <div class="radbox" id="radbox"><button data-a="radMinus" aria-label="تقليل النطاق">−</button><span><small>نطاق الطلبات</small><b class="num" id="radv"></b></span><button data-a="radPlus" aria-label="زيادة النطاق">+</button></div>
       <div class="panel" id="panel"></div><div class="page" id="page" hidden></div>
       <nav class="tabbar">${[['home', 'home', 'الرئيسية'], ['trips', 'history', 'رحلاتي'], ['wallet', 'wallet', 'المحفظة']].map(([k, i, n]) => `<button data-tab="${k}" class="${k === 'home' ? 'on' : ''}">${ic(i, 24)}<span>${n}</span></button>`).join('')}</nav></div>`;
@@ -104,7 +104,6 @@ const Captain = {
     if (rk !== this.rk) { this.rk = rk; m.circle('rad', showRad ? me.loc : null, this.radius(me), '#0C5235'); }
     // الخريطة الحرارية: أماكن طلبات اليوم الحقيقية، بتبين بس بالرئيسية وما في رحلة شغالة
     const hp = !tr && this.st.tab === 'home' ? Heat.points() : []; m.heat(hp);
-    const hc = $('#hchip'); if (hc) hc.hidden = !hp.length;
   },
   setRadius(me, d) { const v = Math.min(10, Math.max(1, Math.round((this.radius(me) + d) * 2) / 2)); DB.tx(db => { db.users.find(u => u.id === me.id).radiusKm = v; }); this.st.sig = ''; this.render(true); },
   async advance(t) {
