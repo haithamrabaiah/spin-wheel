@@ -23,6 +23,13 @@ const Captain = {
   trip() { const me = App.me(); return DB.data.trips.find(t => t.captainId === me.id && (ACTIVE.includes(t.status) || (t.status === 'completed' && !t.capSeen) || (t.status === 'cancelled' && t.cancelledBy !== 'captain' && !t.capSeen && t.acceptedAt))); },
   offer() { const me = App.me(); return DB.data.trips.find(t => t.status === 'searching' && t.offer && t.offer.cid === me.id && now() < t.offer.exp); },
   refresh() { this.render(); }, tick() { this.render(); },
+  /* زر الاتصال: واضح وكبير. أخضر = متصل وبتوصلك طلبات، رمادي = غير متصل */
+  onSwitch(me) {
+    const on = !!me.online;
+    return `<button class="onsw ${on ? 'on' : 'off'}" data-a="toggle" role="switch" aria-checked="${on}" aria-label="${on ? 'أنت متصل. اكبس لتصير غير متصل' : 'أنت غير متصل. اكبس لتصير متصل'}">
+      <span class="onsw-t"><b><i class="onsw-d"></i>${on ? 'أنت متصل' : 'أنت غير متصل'}</b><small>${on ? `بتوصلك طلبات ضمن <span class="num">${this.radius(me)}</span> كم حولك` : 'ما بتوصلك طلبات. اكبس هون لتصير متصل'}</small></span>
+      <span class="onsw-k"><i></i></span></button>`;
+  },
   radius(me) { return me.radiusKm ?? S().radiusKm ?? 3; },
   stats(me) {
     const day = startOfDay(), mine = DB.data.trips.filter(t => t.captainId === me.id && t.createdAt >= day);
@@ -54,8 +61,8 @@ const Captain = {
       <div class="row between"><span class="mute">الأجرة التقديرية</span><b class="num big lime-t">${o.to ? JOD(o.est.total) : 'حسب العداد'}</b></div>
       </div>`;
     } else if (t) P.innerHTML = this.tripPanel(t, me);
-    else if (!me.online) P.innerHTML = `<div class="ph"><h2 class="ttl">أنت غير متصل</h2><p class="mute">اتصل لتبدأ باستقبال طلبات الركاب القريبين منك.</p>${statRow}${!capCanWork(me) ? `<div class="alert bad">رصيد محفظتك ${JOD(me.wallet || 0)}. ${NO_BAL}</div>` : ''}<button class="btn ghost big" data-a="toggle">${ic('power', 20)} اضغط لتصبح نشطاً</button></div>`;
-    else P.innerHTML = `<div class="ph"><button class="btn lime big activebtn" data-a="toggle" aria-label="أنت الآن نشط، اضغط لإيقاف الاستقبال"><span class="pulse-dot"></span> أنت الآن نشط</button><p class="mute sm center">بانتظار الطلبات ضمن <b class="num lime-t">${this.radius(me)} كم</b> حولك</p>${canAutoOpen() && Native.overlayOk === false ? `<button class="alert bad sndbtn" data-a="autoOpen">📲 اسمح للتطبيق يفتح لحاله لما يجيك طلب وهو مسكّر</button>` : ''}${Notify.ready ? '' : `<button class="alert bad sndbtn" data-a="sndOn">🔔 الصوت مسكّر. اكبس هون عشان تسمع نغمة الطلبات</button>`}${Extras.restCard(me)}${statRow}</div>`;
+    else if (!me.online) P.innerHTML = `<div class="ph">${this.onSwitch(me)}${!capCanWork(me) ? `<div class="alert bad">رصيد محفظتك ${JOD(me.wallet || 0)}. ${NO_BAL}</div>` : ''}${statRow}</div>`;
+    else P.innerHTML = `<div class="ph">${this.onSwitch(me)}${canAutoOpen() && Native.overlayOk === false ? `<button class="alert bad sndbtn" data-a="autoOpen">📲 اسمح للتطبيق يفتح لحاله لما يجيك طلب وهو مسكّر</button>` : ''}${Notify.ready ? '' : `<button class="alert bad sndbtn" data-a="sndOn">🔔 الصوت مسكّر. اكبس هون عشان تسمع نغمة الطلبات</button>`}${Extras.restCard(me)}${statRow}</div>`;
     const sw = $('#swipe'); if (sw) swipe(sw, sw.dataset.label, () => this.advance(t));
     this.live(t, o, me);
   },
