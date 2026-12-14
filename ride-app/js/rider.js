@@ -7,10 +7,10 @@ const Rider = {
     const me = App.me();
     st.from = st.from || { name: 'موقعي الحالي', ...(me.loc || jitter(C0, .6)) };
     root.innerHTML = `<div class="shell"><div class="mapbox" id="mapEl"></div>
-      <div class="topov"><button class="icbtn fab" data-a="locate" aria-label="موقعي">${ic('crosshair', 22)}</button><div class="hello" id="hello"></div><button class="icbtn fab" data-a="notifs" aria-label="الإشعارات">${ic('bell', 22)}<i class="badge" id="nb" hidden></i></button></div>
+      <div class="topov"><button class="icbtn fab" data-a="locate" aria-label="موقعي">${ic('crosshair', 22)}</button><div class="hello" id="hello"></div><button class="icbtn fab" data-a="goSettings" aria-label="الإعدادات">${ic('settings', 22)}<i class="badge" id="nb" hidden></i></button></div>
       <div class="panel" id="panel"></div><div class="page" id="page" hidden></div>
-      <nav class="tabbar">${[['home', 'home', 'الرئيسية'], ['wallet', 'wallet', 'المحفظة'], ['settings', 'settings', 'الإعدادات']].map(([k, i, n]) => `<button data-tab="${k}" class="${k === 'home' ? 'on' : ''}">${ic(i, 24)}<span>${n}</span></button>`).join('')}</nav></div>`;
-    this.map = new MapView($('#mapEl')); this.map.addZoom();
+      <nav class="tabbar">${[['home', 'home', 'الرئيسية'], ['wallet', 'wallet', 'المحفظة']].map(([k, i, n]) => `<button data-tab="${k}" class="${k === 'home' ? 'on' : ''}">${ic(i, 24)}<span>${n}</span></button>`).join('')}</nav></div>`;
+    this.map = new MapView($('#mapEl'));
     this.map.onClick(p => this.mapClick(p));
     root.onclick = e => this.click(e);
     if (navigator.geolocation) navigator.geolocation.getCurrentPosition(p => { const loc = { lat: p.coords.latitude, lng: p.coords.longitude }; if (Maps.mode !== 'draw' || hav(loc, C0) < 40) { App.gps = loc; st.from = { name: 'موقعي الحالي', ...loc }; this.render(true); } }, err => { toast(err && err.code === 1 ? 'ما سمحت للتطبيق بالموقع. فعّله من إعدادات الجوال، أو اختار نقطة الانطلاق من الخريطة' : 'ما قدرنا نحدد موقعك الآن، اختار نقطة الانطلاق من الخريطة', 'bad'); }, { timeout: 10000, enableHighAccuracy: true });
@@ -26,7 +26,7 @@ const Rider = {
     const unread = DB.data.notifs.filter(n => (n.target === 'all' || n.target === 'riders' || n.target === me.id) && n.at > (me.notifSeen || 0)).length;
     const nb = $('#nb'); if (nb) { nb.hidden = !unread; nb.textContent = unread; }
     $('#hello').textContent = 'نتمنى لك رحلة سعيدة';
-    const sig = [st.tab, st.stage, t?.id, t?.status, t?.captainId, st.to?.lat, st.from?.lat, st.pay, st.promo, st.route?.km, st.results.length, st.prefs.join(), (me.favCaps || []).length, (me.routes || []).length, me.family?.phone, me.wallet, me.points, DB.data.rev % 1 && 0].join('|');
+    const sig = [st.tab, st.stage, t?.id, t?.status, t?.captainId, st.to?.lat, st.from?.lat, st.pay, st.promo, st.route?.km, st.results.length, st.prefs.join(), (me.favCaps || []).length, (me.routes || []).length, me.family?.phone, me.wallet, me.points, me.notifSeen, MapPref.sat, DB.data.rev % 1 && 0].join('|');
     this.drawMap(t);
     if (st.tab !== 'home') { if (this.spinning) return; if (force || sig !== st.sig) { st.sig = sig; this.page(); } return; }
     if (!force && sig === st.sig) { this.live(t); return; }
@@ -161,14 +161,14 @@ const Rider = {
       <h3>الحركات</h3>${tx.map(x => `<div class="li"><div><b>${esc(x.note)}</b><small class="mute">${arDate(x.at)}</small></div><b class="num ${x.amount >= 0 ? 'green-t' : ''}">${x.amount >= 0 ? '+' : ''}${n3(x.amount)}</b></div>`).join('') || '<p class="mute">لا توجد حركات</p>'}`;
     } else {
       const s = S(), canRedeem = (me.points || 0) >= s.minRedeem;
-      P.innerHTML = `<h1 class="pt">الإعدادات</h1>
+      P.innerHTML = `<h1 class="pt">الإعدادات</h1>${topSettings(me)}
       <div class="card row gap"><div class="av lg">${esc(me.name[0])}</div><div class="grow"><b>${esc(me.name)}</b><div class="num mute">${esc(me.phone)}</div></div><button class="icbtn" data-a="editName" aria-label="تعديل">${ic('edit', 20)}</button></div>
       <div class="two"><button class="card st" data-a="openWallet"><small>رصيد المحفظة</small><b class="num ${me.wallet < 0 ? 'red-t' : ''}">${JOD(me.wallet || 0)}</b><span class="lnk">فتح المحفظة</span></button><div class="card st"><small>نقاط الولاء</small><b class="num lime-t">${me.points || 0}</b><button class="lnk" data-a="redeem" ${canRedeem ? '' : 'disabled'}>${canRedeem ? 'استبدال بـ ' + JOD(me.points * s.pointValue) : `تحتاج ${s.minRedeem} نقطة للاستبدال`}</button></div></div>
       <button class="card invb" data-a="invite">${ic('gift', 26)}<span><b>ادعُ صديق واكسب ${S().referPts ?? 200} نقطة</b><small>شارك كود الدعوة تبعك</small></span>${ic('chevL', 18)}</button>
       ${menuGroup('رحلاتي ومكافآتي', [['myTrips', 'history', 'رحلاتي'], ['openWheel', 'gift', 'دولاب الحظ'], ['myPrizes', 'star', 'جوائزي']])}
       ${menuGroup('ميزات BOB CAR', [['routes', 'pin', 'مشاويري الثابتة'], ['family', 'wa', me.family?.phone ? `طمّن أهلك • ${esc(me.family.name)}` : 'طمّن أهلك'], ...(canBubble() ? [['bubble', 'car', 'الأيقونة العائمة']] : [])])}
       ${menuGroup('الحساب', [['editName', 'edit', 'تعديل الاسم'], ['pass', 'key', 'تغيير كلمة المرور'], ['invite', 'users', 'دعوة صديق']])}
-      ${menuGroup('الإشعارات', [['notifs', 'inbox', 'الإشعارات'], ['notifOn', 'bell', 'تفعيل إشعارات الجهاز'], ['mktToggle', 'gift', me.mktOptIn === false ? 'تشغيل إشعارات العروض' : 'إيقاف إشعارات العروض']])}
+      ${menuGroup('تنبيهات الجهاز', [['notifOn', 'bell', 'تفعيل إشعارات الجهاز'], ['mktToggle', 'gift', me.mktOptIn === false ? 'تشغيل إشعارات العروض' : 'إيقاف إشعارات العروض']])}
       ${helpGroups()}${dangerGroup()}`;
     }
   },
@@ -207,6 +207,8 @@ const Rider = {
       rate: () => { const r = st.rate || 5; DB.tx(db => { const tr = db.trips.find(x => x.id === t.id); tr.rated = true; tr.riderRating = r; const c = db.users.find(u => u.id === tr.captainId); if (c) c.rating = r3(((c.rating || 5) * 9 + r) / 10); }); st.rate = 0; st.stage = 'home'; st.from = { name: t.to.name, lat: t.to.lat, lng: t.to.lng }; st.to = null; st.promo = ''; toast('شكراً لتقييمك', 'ok'); this.render(true); },
       skipRate: () => { DB.tx(db => { db.trips.find(x => x.id === t.id).rated = true; }); st.stage = 'home'; st.to = null; this.render(true); },
       seen: () => { DB.tx(db => { db.trips.find(x => x.id === t.id).seen = true; }); st.stage = 'home'; this.render(true); },
+      goSettings: () => { st.tab = 'settings'; $$('.tabbar button').forEach(b => b.classList.remove('on')); this.render(true); },
+      mapNorm: () => { this.map.setSat(false); this.render(true); }, mapSat: () => { this.map.setSat(true); this.render(true); },
       notifs: () => { const L = DB.data.notifs.filter(n => n.target === 'all' || n.target === 'riders' || n.target === me.id); sheet(L.map(n => `<div class="card nt"><b>${esc(n.title)}</b><p>${esc(n.body)}</p><small class="mute">${ago(n.at)}</small></div>`).join('') || '<div class="empty">لا توجد إشعارات</div>', { title: 'الإشعارات' }); DB.tx(db => { db.users.find(u => u.id === me.id).notifSeen = now(); }); },
       wtx: () => sheet(DB.data.tx.filter(x => x.userId === me.id).map(x => `<div class="li"><div><b>${esc(x.note)}</b><small class="mute">${arDate(x.at)}</small></div><b class="num ${x.amount >= 0 ? 'green-t' : ''}">${x.amount >= 0 ? '+' : ''}${n3(x.amount)}</b></div>`).join('') || '<div class="empty">لا توجد حركات</div>', { title: 'حركات المحفظة' }),
       topup: () => topupForm(me), support: () => supportForm(me), pass: () => passForm(me), editName: () => nameForm(me),
@@ -273,6 +275,15 @@ const waIntl = p => { const d = String(p || WA_DEFAULT).replace(/\D/g, ''); retu
 const waLink = (txt = '') => `https://wa.me/${waIntl(S().whatsapp)}${txt ? '?text=' + encodeURIComponent(txt) : ''}`;
 const refCodeOf = u => 'B' + (u.id || '').replace(/[^a-z0-9]/gi, '').toUpperCase().slice(-5).padStart(5, '7');
 function openExt(url) { try { const w = window.open(url, '_blank'); if (!w) location.href = url; } catch (e) { location.href = url; } }
+/* أول قسم بالإعدادات: الإشعارات وشكل الخريطة (كانوا أزرار على الخريطة) */
+function topSettings(me) {
+  const grp = me.role === 'captain' ? 'captains' : 'riders';
+  const unread = DB.data.notifs.filter(n => (n.target === 'all' || n.target === grp || n.target === me.id) && n.at > (me.notifSeen || 0)).length;
+  const sat = !!MapPref.sat;
+  return `<h3 class="mgh">الإشعارات والخريطة</h3><div class="menu">
+    <button data-a="notifs">${ic('bell', 20)}<span>الإشعارات</span>${unread ? `<b class="badge inl num">${unread}</b>` : ''}${ic('chevL', 18)}</button>
+    <div class="mrow">${ic('map', 20)}<span>شكل الخريطة</span><span class="seg" role="group" aria-label="شكل الخريطة"><button data-a="mapNorm" class="${sat ? '' : 'on'}" aria-pressed="${!sat}">عادية</button><button data-a="mapSat" class="${sat ? 'on' : ''}" aria-pressed="${sat}">قمر صناعي</button></span></div></div>`;
+}
 function menuGroup(title, items) {
   if (!items.length) return '';
   return `<h3 class="mgh">${title}</h3><div class="menu">${items.map(([a, i, n, sub, cls]) => `<button data-a="${a}" class="${cls || ''}">${ic(i, 20)}<span>${n}${sub ? `<small class="mute">${sub}</small>` : ''}</span>${cls === 'red-t' ? '' : ic('chevL', 18)}</button>`).join('')}</div>`;

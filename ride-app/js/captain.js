@@ -5,11 +5,11 @@ const Captain = {
     this.root = root; this.st.tab = 'home'; this.st.sig = '';
     const me = App.me(); if (!me.loc) DB.tx(db => { db.users.find(u => u.id === me.id).loc = jitter(C0, 1); });
     root.innerHTML = `<div class="shell"><div class="mapbox" id="mapEl"></div>
-      <div class="topov"><button class="icbtn fab" data-a="locate" aria-label="موقعي">${ic('crosshair', 22)}</button><span></span><button class="icbtn fab" data-a="notifs" aria-label="الإشعارات">${ic('bell', 22)}<i class="badge" id="nb" hidden></i></button></div>
+      <div class="topov"><button class="icbtn fab" data-a="locate" aria-label="موقعي">${ic('crosshair', 22)}</button><span></span><button class="icbtn fab" data-a="goSettings" aria-label="الإعدادات">${ic('settings', 22)}<i class="badge" id="nb" hidden></i></button></div>
       <div class="radbox" id="radbox"><button data-a="radMinus" aria-label="تقليل النطاق">−</button><span><small>نطاق الطلبات</small><b class="num" id="radv"></b></span><button data-a="radPlus" aria-label="زيادة النطاق">+</button></div>
       <div class="panel" id="panel"></div><div class="page" id="page" hidden></div>
-      <nav class="tabbar">${[['home', 'home', 'الرئيسية'], ['trips', 'history', 'رحلاتي'], ['wallet', 'wallet', 'المحفظة'], ['settings', 'settings', 'الإعدادات']].map(([k, i, n]) => `<button data-tab="${k}" class="${k === 'home' ? 'on' : ''}">${ic(i, 24)}<span>${n}</span></button>`).join('')}</nav></div>`;
-    this.map = new MapView($('#mapEl')); this.map.addZoom();
+      <nav class="tabbar">${[['home', 'home', 'الرئيسية'], ['trips', 'history', 'رحلاتي'], ['wallet', 'wallet', 'المحفظة']].map(([k, i, n]) => `<button data-tab="${k}" class="${k === 'home' ? 'on' : ''}">${ic(i, 24)}<span>${n}</span></button>`).join('')}</nav></div>`;
+    this.map = new MapView($('#mapEl'));
     root.onclick = e => this.click(e);
     // موقع GPS حقيقي للكابتن عند تفعيل خرائط Google
     if (navigator.geolocation) this.watch = navigator.geolocation.watchPosition(p => {
@@ -45,7 +45,7 @@ const Captain = {
     const onl = $('#onl'); if (onl) onl.className = 'onl ' + (me.online ? 'on' : ''); if (onl) onl.innerHTML = `<i></i>${me.online ? 'نشط' : 'غير نشط'}`;
     this.drawMap(t, o, me);
     const rb = $('#radbox'); if (rb) { rb.hidden = this.st.tab !== 'home' || !!o || !!(t && ACTIVE.includes(t.status)); $('#radv').textContent = this.radius(me).toFixed(1) + ' كم'; rb.style.bottom = (($('#panel')?.offsetHeight || 300) + 12) + 'px'; }
-    const sig = [st.tab, t?.id, t?.status, o?.id, me.online, Notify.ready, window.Native && Native.overlayOk, me.wallet, DB.data.trips.length, me.goal, me.goalHit, Math.floor(Extras.onlineMins(me) / 60)].join('|');
+    const sig = [st.tab, t?.id, t?.status, o?.id, me.online, me.notifSeen, MapPref.sat, Notify.ready, window.Native && Native.overlayOk, me.wallet, DB.data.trips.length, me.goal, me.goalHit, Math.floor(Extras.onlineMins(me) / 60)].join('|');
     if (st.tab !== 'home') { if (force || sig !== st.sig) { st.sig = sig; this.page(me); } return; }
     if (!force && sig === st.sig) return this.live(t, o, me);
     st.sig = sig; $('#page').hidden = true; $('#panel').hidden = false;
@@ -135,12 +135,12 @@ const Captain = {
       <div class="tri"><div class="card st"><small>أرباح اليوم</small><b class="num">${n3(s.earn)}</b></div><div class="card st"><small>رحلات اليوم</small><b class="num">${s.n}</b></div><div class="card st"><small>إلغاءاتي اليوم</small><b class="num">${s.cancels}</b></div></div>
       <h3>الحركات</h3>${tx.map(x => `<div class="li"><div><b>${esc(x.note)}</b><small class="mute">${arDate(x.at)}</small></div><b class="num ${x.amount >= 0 ? 'green-t' : ''}">${x.amount >= 0 ? '+' : ''}${n3(x.amount)}</b></div>`).join('') || '<p class="mute">لا توجد حركات</p>'}`;
     } else {
-      P.innerHTML = `<h1 class="pt">الإعدادات</h1><div class="card row gap"><div class="av lg">${esc(me.name[0])}</div><div class="grow"><b>${esc(me.name)}</b><div class="num mute">${esc(me.phone)}</div></div></div>
+      P.innerHTML = `<h1 class="pt">الإعدادات</h1>${topSettings(me)}<div class="card row gap"><div class="av lg">${esc(me.name[0])}</div><div class="grow"><b>${esc(me.name)}</b><div class="num mute">${esc(me.phone)}</div></div></div>
       <div class="card kv2"><div><small class="mute">السيارة</small><b>${esc(me.car?.model || '')}</b></div><div><small class="mute">اللون</small><b>${esc(me.car?.color || '')}</b></div><div><small class="mute">اللوحة</small><b class="num">${esc(me.car?.plate || '')}</b></div><div><small class="mute">التقييم</small><b class="num">★ ${me.rating || 5}</b></div></div>
       <button class="card invb" data-a="invite">${ic('gift', 26)}<span><b>ادعُ كابتن واكسب ${JOD(S().referJod ?? 1)}</b><small>بتنضاف لمحفظتك لما توافق الإدارة عليه</small></span>${ic('chevL', 18)}</button>
       ${menuGroup('شغلي', [...(canAutoOpen() ? [['autoOpen', 'bell', 'فتح التطبيق عند الطلب']] : []), ...(canBubble() ? [['bubble', 'car', 'الأيقونة العائمة']] : [])])}
       ${menuGroup('الحساب', [['pass', 'key', 'تغيير كلمة المرور'], ['invite', 'users', 'دعوة كابتن']])}
-      ${menuGroup('الإشعارات', [['notifs', 'inbox', 'الإشعارات'], ['notifOn', 'bell', 'تفعيل إشعارات الجهاز'], ['sndTest', 'bell', 'جرّب نغمة الطلب']])}
+      ${menuGroup('تنبيهات الجهاز', [['notifOn', 'bell', 'تفعيل إشعارات الجهاز'], ['sndTest', 'bell', 'جرّب نغمة الطلب']])}
       ${helpGroups()}${dangerGroup()}`;
     }
   },
@@ -163,6 +163,8 @@ const Captain = {
       cancel: async () => { if (await ask('إلغاء الرحلة؟', `سيتم خصم ${JOD(S().captainCancelFee)} من محفظتك كرسوم إلغاء.`, 'إلغاء الرحلة', true)) { DB.tx(db => Engine.cancelIn(db, db.trips.find(x => x.id === t.id), 'captain')); this.render(true); } },
       seen: () => { DB.tx(db => { db.trips.find(x => x.id === t.id).capSeen = true; }); this.render(true); },
       call: () => callInfo(U(t.riderId)), chat: () => chat(t, 'captain'),
+      goSettings: () => { this.st.tab = 'settings'; $$('.tabbar button').forEach(b => b.classList.remove('on')); this.render(true); },
+      mapNorm: () => { this.map.setSat(false); this.render(true); }, mapSat: () => { this.map.setSat(true); this.render(true); },
       notifs: () => { const L = DB.data.notifs.filter(n => n.target === 'all' || n.target === 'captains' || n.target === me.id); sheet(L.map(n => `<div class="card nt"><b>${esc(n.title)}</b><p>${esc(n.body)}</p><small class="mute">${ago(n.at)}</small></div>`).join('') || '<div class="empty">لا توجد إشعارات</div>', { title: 'الإشعارات' }); DB.tx(db => { db.users.find(u => u.id === me.id).notifSeen = now(); }); },
       topup: () => topupForm(me), support: () => supportForm(me), pass: () => passForm(me), notifOn: () => Notify.enable(), sndTest: () => Notify.test(), autoOpen: () => Extras.autoOpenSheet(), sndOn: () => { Notify.test(); setTimeout(() => this.render(true), 300); },
       goal: () => Extras.goalForm(me),
