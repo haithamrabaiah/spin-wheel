@@ -25,7 +25,10 @@ const Captain = {
   refresh() { this.render(); }, tick() { this.render(); },
   /* زر الاتصال: واضح وكبير. أخضر = متصل وبتوصلك طلبات، رمادي = غير متصل */
   onSwitch(me) {
-    const on = !!me.online;
+    const on = !!me.online, wait = on && window.Net && !Net.ok;
+    if (wait) return `<button class="onsw wait" data-a="toggle" role="switch" aria-checked="true" aria-label="بانتظار رجوع النت. اكبس لتصير غير متصل">
+      <span class="onsw-t"><b><i class="onsw-d"></i>بانتظار رجوع النت…</b><small>أول ما يرجع الاتصال بترجع تستقبل طلبات تلقائياً</small></span>
+      <span class="onsw-k"><i></i></span></button>`;
     return `<button class="onsw ${on ? 'on' : 'off'}" data-a="toggle" role="switch" aria-checked="${on}" aria-label="${on ? 'أنت متصل. اكبس لتصير غير متصل' : 'أنت غير متصل. اكبس لتصير متصل'}">
       <span class="onsw-t"><b><i class="onsw-d"></i>${on ? 'أنت متصل' : 'أنت غير متصل'}</b><small>${on ? `بتوصلك طلبات ضمن <span class="num">${this.radius(me)}</span> كم حولك` : 'ما بتوصلك طلبات. اكبس هون لتصير متصل'}</small></span>
       <span class="onsw-k"><i></i></span></button>`;
@@ -45,7 +48,7 @@ const Captain = {
     const onl = $('#onl'); if (onl) onl.className = 'onl ' + (me.online ? 'on' : ''); if (onl) onl.innerHTML = `<i></i>${me.online ? 'نشط' : 'غير نشط'}`;
     this.drawMap(t, o, me);
     const rb = $('#radbox'); if (rb) { rb.hidden = this.st.tab !== 'home' || !!o || !!(t && ACTIVE.includes(t.status)); $('#radv').textContent = this.radius(me).toFixed(1) + ' كم'; rb.style.bottom = (($('#panel')?.offsetHeight || 300) + 12) + 'px'; }
-    const sig = [st.tab, t?.id, t?.status, o?.id, me.online, me.notifSeen, MapPref.sat, Notify.ready, window.Native && Native.overlayOk, me.wallet, DB.data.trips.length, me.goal, me.goalHit, Math.floor(Extras.onlineMins(me) / 60)].join('|');
+    const sig = [st.tab, t?.id, t?.status, o?.id, me.online, window.Net && Net.ok, me.notifSeen, MapPref.sat, Notify.ready, window.Native && Native.overlayOk, me.wallet, DB.data.trips.length, me.goal, me.goalHit, Math.floor(Extras.onlineMins(me) / 60)].join('|');
     if (st.tab !== 'home') { if (force || sig !== st.sig) { st.sig = sig; this.page(me); } return; }
     if (!force && sig === st.sig) return this.live(t, o, me);
     st.sig = sig; $('#page').hidden = true; $('#panel').hidden = false;
