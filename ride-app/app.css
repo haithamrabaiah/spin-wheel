@@ -486,7 +486,7 @@ img.nb-ic{width:22px;height:22px;border-radius:6px;display:block;border:0}
 .page>*{flex-shrink:0}.page .mgh{margin:8px 4px -4px}
 .card.row{display:flex}
 /* زر القمر الصناعي */
-.satbtn{position:absolute;right:14px;top:calc(max(140px,26%) + 104px);z-index:4;width:46px;height:58px;border-radius:14px;overflow:hidden;box-shadow:0 4px 14px #0004;background:#fff;display:grid;grid-template-rows:1fr auto;padding:0;border:2px solid #fff}
+.satbtn{position:absolute;right:14px;top:calc(max(140px,26%) + 104px);z-index:4;width:46px;height:46px;border-radius:14px;overflow:hidden;box-shadow:0 4px 14px #0004;background:#fff;display:grid;grid-template-rows:1fr;padding:0;border:2px solid #fff}
 .satbtn i{display:block;background:linear-gradient(135deg,#3d5a2a,#6b7f4a 40%,#8a7b5c 60%,#4b6a3a)}
 .satbtn.on i{background:linear-gradient(135deg,#ecebe7,#ffffff 45%,#fff3c4 55%,#bfe3ae)}
 .satbtn span{font:600 8.5px/1.2 var(--f);color:#111;padding:2px 0 3px;background:#fff;white-space:nowrap}

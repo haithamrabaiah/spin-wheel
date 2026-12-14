@@ -211,14 +211,14 @@ class MapView {
     else if (this.vb) { const f = d > 0 ? .6 : 1.66, cx = this.vb.x + this.vb.w / 2, cy = this.vb.y + this.vb.h / 2; this.tv = { w: this.vb.w * f, h: this.vb.h * f, x: cx - this.vb.w * f / 2, y: cy - this.vb.h * f / 2 }; }
   }
   setSat(on) {
-    MapPref.sat = on; if (this.satBtn) { this.satBtn.classList.toggle('on', on); this.satBtn.querySelector('span').textContent = on ? 'خريطة' : 'قمر صناعي'; }
+    MapPref.sat = on; if (this.satBtn) { this.satBtn.classList.toggle('on', on); }
     if (!this.mm) return;
     const mm = this.mm; this.mmReady = false;
     mm.setStyle(GStyle.build(this.dark, on), { diff: false });
     mm.once('style.load', () => { this.mmReady = true; for (const [id, d] of Object.entries(this.data.ln)) this.line(id, d.path, d.style); for (const [id, d] of Object.entries(this.data.cc)) this.circle(id, d.p, d.r, d.color); });
   }
   addZoom() {
-    if (this.mm) { const t = document.createElement('button'); t.className = 'satbtn' + (MapPref.sat ? ' on' : ''); t.setAttribute('aria-label', 'تبديل عرض الخريطة'); t.innerHTML = `<i></i><span>${MapPref.sat ? 'خريطة' : 'قمر صناعي'}</span>`; t.onclick = e => { e.stopPropagation(); this.setSat(!MapPref.sat); }; this.el.appendChild(t); this.satBtn = t; }
+    if (this.mm) { const t = document.createElement('button'); t.className = 'satbtn' + (MapPref.sat ? ' on' : ''); t.setAttribute('aria-label', 'تبديل عرض الخريطة'); t.innerHTML = '<i></i>'; t.onclick = e => { e.stopPropagation(); this.setSat(!MapPref.sat); }; this.el.appendChild(t); this.satBtn = t; }
     const z = document.createElement('div'); z.className = 'zoombox'; z.innerHTML = '<button aria-label="تكبير">+</button><button aria-label="تصغير">−</button>'; const [a, b] = z.children; a.onclick = e => { e.stopPropagation(); this.zoomBy(1); }; b.onclick = e => { e.stopPropagation(); this.zoomBy(-1); }; this.el.appendChild(z); this.zb = z; }
 
   /* ----- Google ----- */
