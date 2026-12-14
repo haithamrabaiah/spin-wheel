@@ -25,7 +25,7 @@ const Rider = {
     if (window.Native && Native.bubbleOnline) Native.bubbleOnline(!!(t && ACTIVE.includes(t.status))); // نقطة خضرا وقت الرحلة
     const unread = DB.data.notifs.filter(n => (n.target === 'all' || n.target === 'riders' || n.target === me.id) && n.at > (me.notifSeen || 0)).length;
     const nb = $('#nb'); if (nb) { nb.hidden = !unread; nb.textContent = unread; }
-    $('#hello').textContent = `اهلاً بعودتك، ${me.name}`;
+    $('#hello').textContent = 'نتمنى لك رحلة سعيدة';
     const sig = [st.tab, st.stage, t?.id, t?.status, t?.captainId, st.to?.lat, st.from?.lat, st.pay, st.promo, st.route?.km, st.results.length, st.prefs.join(), (me.favCaps || []).length, (me.routes || []).length, me.family?.phone, me.wallet, me.points, DB.data.rev % 1 && 0].join('|');
     this.drawMap(t);
     if (st.tab !== 'home') { if (this.spinning) return; if (force || sig !== st.sig) { st.sig = sig; this.page(); } return; }
