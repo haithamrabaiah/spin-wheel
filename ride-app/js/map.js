@@ -192,6 +192,16 @@ const PIN_PATH = 'M0,0 C-2,-6 -9,-10 -9,-17 A9,9 0 1 1 9,-17 C9,-10 2,-6 0,0 Z';
 const G_LIGHT = [{ featureType: 'poi.business', stylers: [{ visibility: 'off' }] }, { featureType: 'transit', stylers: [{ visibility: 'off' }] }];
 const G_DARK = [{ elementType: 'geometry', stylers: [{ color: '#1d1f22' }] }, { elementType: 'labels.text.fill', stylers: [{ color: '#8a8f98' }] }, { elementType: 'labels.text.stroke', stylers: [{ color: '#111214' }] }, { featureType: 'road', elementType: 'geometry', stylers: [{ color: '#2e3136' }] }, { featureType: 'road.arterial', elementType: 'geometry', stylers: [{ color: '#3a3e44' }] }, { featureType: 'water', stylers: [{ color: '#0d1b26' }] }, { featureType: 'poi', stylers: [{ visibility: 'off' }] }, { featureType: 'transit', stylers: [{ visibility: 'off' }] }];
 
+/* ----- الخريطة الحرارية: أماكن طلبات اليوم الحقيقية (للكابتن والإدارة بس) ----- */
+const Heat = {
+  ext: null, // عند الكابتن بالسحابة: طلبات اليوم من كل الركاب (الموقع والوقت بس)
+  today() { const d = new Date(); d.setHours(0, 0, 0, 0); return d.getTime(); },
+  points() {
+    const t0 = this.today(), src = this.ext || DB.data.trips;
+    return src.filter(t => t && t.from && isFinite(t.from.lat) && isFinite(t.from.lng) && t.createdAt >= t0).map(t => ({ lat: +t.from.lat, lng: +t.from.lng }));
+  },
+};
+window.Heat = Heat;
 class MapView {
   constructor(el, { dark = false } = {}) {
     this.el = el; this.dark = dark; this.mk = {}; this.ln = {}; this.cc = {}; this.click = null; this.alive = true;
@@ -215,7 +225,7 @@ class MapView {
     if (!this.mm) return;
     const mm = this.mm; this.mmReady = false;
     mm.setStyle(GStyle.build(this.dark, on), { diff: false });
-    mm.once('style.load', () => { this.mmReady = true; for (const [id, d] of Object.entries(this.data.ln)) this.line(id, d.path, d.style); for (const [id, d] of Object.entries(this.data.cc)) this.circle(id, d.p, d.r, d.color); });
+    mm.once('style.load', () => { this.mmReady = true; for (const [id, d] of Object.entries(this.data.ln)) this.line(id, d.path, d.style); for (const [id, d] of Object.entries(this.data.cc)) this.circle(id, d.p, d.r, d.color); this.heatDraw(); });
   }
   addZoom() {
     if (this.mm) { const t = document.createElement('button'); t.className = 'satbtn' + (MapPref.sat ? ' on' : ''); t.setAttribute('aria-label', 'تبديل عرض الخريطة'); t.innerHTML = '<i></i>'; t.onclick = e => { e.stopPropagation(); this.setSat(!MapPref.sat); }; this.el.appendChild(t); this.satBtn = t; }
@@ -244,7 +254,7 @@ class MapView {
     mm.once('load', () => { const c = this.lw.querySelector('.maplibregl-ctrl-attrib'); if (c) c.classList.remove('maplibregl-compact-show'); });
     mm.touchZoomRotate.disableRotation();
     this.mmReady = false;
-    mm.on('load', () => { this.mmReady = true; this.mmLoaded = true; for (const [id, d] of Object.entries(this.data.ln)) this.line(id, d.path, d.style); for (const [id, d] of Object.entries(this.data.cc)) this.circle(id, d.p, d.r, d.color); });
+    mm.on('load', () => { this.mmReady = true; this.mmLoaded = true; for (const [id, d] of Object.entries(this.data.ln)) this.line(id, d.path, d.style); for (const [id, d] of Object.entries(this.data.cc)) this.circle(id, d.p, d.r, d.color); this.heatDraw(); });
     mm.on('click', e => this.click && this.click({ lat: e.lngLat.lat, lng: e.lngLat.lng }));
     mm.on('dragstart', () => { this.hold = now() + 8000; });
     mm.on('wheel', () => { this.hold = now() + 8000; });
@@ -259,6 +269,7 @@ class MapView {
     this.ln = {}; this.cc = {}; this.fk = null; fn();
     for (const [id, d] of Object.entries(this.data.ln)) this.line(id, d.path, d.style);
     for (const [id, d] of Object.entries(this.data.cc)) this.circle(id, d.p, d.r, d.color);
+    this.hl = null; this.heatDraw();
   }
   mEl(kind, label) { const d = document.createElement('div'); d.className = 'mlk'; d.innerHTML = `<svg width="80" height="80" viewBox="-40 -40 80 80">${MapView.mkSvg(kind, label)}</svg>`; return d; }
   mLine(id, path, style) {
@@ -439,6 +450,38 @@ class MapView {
     }
   }
   unline(id) { delete this.data.ln[id]; const l = this.ln[id]; if (!l) return; if (l.ml) { this.mRemove(l); delete this.ln[id]; return; } Array.isArray(l) ? l.forEach(x => x.setMap ? x.setMap(null) : x.remove()) : l.remove(); delete this.ln[id]; }
+  heat(pts) {
+    pts = pts || []; const key = pts.map(p => p.lat.toFixed(4) + ',' + p.lng.toFixed(4)).join(';');
+    if (key === this.hk) return; this.hk = key; this.data.heat = pts; this.heatDraw();
+  }
+  heatDraw() {
+    const pts = this.data.heat || [];
+    if (this.mm) {
+      if (!this.mmReady) return; const mm = this.mm;
+      const fc = { type: 'FeatureCollection', features: pts.map(p => ({ type: 'Feature', geometry: { type: 'Point', coordinates: [p.lng, p.lat] } })) };
+      if (mm.getSource('heat')) { mm.getSource('heat').setData(fc); return; }
+      if (!pts.length) return;
+      mm.addSource('heat', { type: 'geojson', data: fc });
+      mm.addLayer({ id: 'heat', type: 'heatmap', source: 'heat', paint: {
+        'heatmap-weight': 1,
+        'heatmap-intensity': ['interpolate', ['linear'], ['zoom'], 10, .6, 16, 1.6],
+        'heatmap-radius': ['interpolate', ['linear'], ['zoom'], 10, 14, 13, 26, 16, 48],
+        'heatmap-opacity': .78,
+        'heatmap-color': ['interpolate', ['linear'], ['heatmap-density'], 0, 'rgba(255,214,0,0)', .15, 'rgba(255,214,0,.45)', .4, 'rgba(255,170,0,.7)', .7, 'rgba(255,100,0,.85)', 1, 'rgba(225,30,30,.95)'] } });
+      return;
+    }
+    if (this.lm) {
+      if (this.hl) { this.hl.remove(); this.hl = null; } if (!pts.length) return;
+      this.hl = L.layerGroup(pts.map(p => L.circle([p.lat, p.lng], { radius: 220, stroke: false, fillColor: '#ff6a00', fillOpacity: .16, interactive: false }))).addTo(this.lm);
+      return;
+    }
+    if (this.gZ) {
+      if (this.hl) { this.hl.remove(); this.hl = null; } if (!pts.length) return;
+      const g = document.createElementNS('http://www.w3.org/2000/svg', 'g'); g.setAttribute('class', 'm-heat');
+      g.innerHTML = pts.map(p => { const q = MapView.proj(p); return `<circle cx="${q.x.toFixed(0)}" cy="${q.y.toFixed(0)}" r="220"/>`; }).join('');
+      this.gZ.appendChild(g); this.hl = g;
+    }
+  }
   circle(id, p, rKm, color = '#ff5fa2') {
     const c = this.cc[id]; if (c) { c.ml ? this.mRemove(c) : c.setMap ? c.setMap(null) : c.remove(); delete this.cc[id]; } delete this.data.cc[id]; if (!p) return; this.data.cc[id] = { p, r: rKm, color };
     if (this.mm) { if (this.mmReady) this.mCircle(id, p, rKm, color); return; }

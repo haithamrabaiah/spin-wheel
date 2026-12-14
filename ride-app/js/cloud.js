@@ -111,6 +111,10 @@ const Cloud = (() => {
       const id = me.id;
       cols.push(cb => listen(fs.collection('trips').where(me.role === 'captain' ? 'captainId' : 'riderId', '==', id), 'trips', cb));
       if (me.role === 'captain') cols.push(cb => listen(fs.collection('trips').where('status', '==', 'searching'), 'trips', cb));
+      if (me.role === 'captain') { // للخريطة الحرارية: مكان ووقت طلبات اليوم بس، ما بتنحفظ مع الرحلات
+        Heat.ext = [];
+        C.subs.push(fs.collection('trips').where('createdAt', '>=', Heat.today()).onSnapshot(s => { Heat.ext = s.docs.map(x => { const v = x.data(); return { from: decV(v.from), createdAt: v.createdAt }; }); refreshUI(); }, err => console.warn('cloud heat', err.code)));
+      }
       ['tx', 'inbox', 'topups'].forEach(c => cols.push(cb => listen(fs.collection(c).where('userId', '==', id), c, cb)));
       cols.push(cb => listen(fs.collection('notifs').where('target', 'in', ['all', id, me.role === 'captain' ? 'captains' : 'riders']), 'notifs', cb));
       ['promos', 'zones', 'bans'].forEach(c => cols.push(cb => listen(fs.collection(c), c, cb)));
@@ -118,7 +122,7 @@ const Cloud = (() => {
     await waitAll(cols, 9000);
     C.synced = true; schedule();
   }
-  function stop() { C.subs.forEach(f => { try { f(); } catch (e) { } }); C.subs = []; C.hold = {}; }
+  function stop() { C.subs.forEach(f => { try { f(); } catch (e) { } }); C.subs = []; C.hold = {};  if (window.Heat) Heat.ext = null; }
 
   /* ---------- لو الإدارة غيّرت كلمة المرور أو أوقفت الحساب ---------- */
   function checkMe() {

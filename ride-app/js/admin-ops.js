@@ -14,7 +14,7 @@ Object.assign(Admin, {
     const row = t => { const r = U(t.riderId), c = U(t.captainId), wait = t.status === 'searching' ? `<b class="num warn-t" data-since="${t.createdAt}">${secs(now() - t.createdAt)}</b>` : `<span class="num mute">${t.acceptedAt ? secs(t.acceptedAt - t.createdAt) : '-'}</span>`;
       return `<tr data-tripv="${t.id}"><td><span class="tno num">${tripNo(t)}</span><div class="sm">${esc(r?.name || '-')}</div></td><td class="route"><b>${esc(t.from.name)}</b><div class="mute sm">← ${t.to ? esc(t.to.name) : 'بدون وجهة'}</div></td><td class="num sm">${hhmm(t.createdAt)}</td><td>${wait}</td><td class="sm">${c ? esc(c.name) : '<span class="mute">—</span>'}</td><td class="sm mute nowrap">عروض: <b class="num">${t.offerN || 0}</b> • رفضت: <b class="num">${t.rejN || 0}</b></td><td class="num nowrap"><b>${JOD(t.fare?.total ?? t.est?.total ?? 0)}</b></td><td>${pill(t.status)}</td><td><button class="chip" data-tripv="${t.id}">التفاصيل</button></td></tr>`; };
     return `<div class="opsk"><div class="card st"><small><i class="dot g"></i> كابتن متاح</small><b class="num">${freeN}</b></div><div class="card st"><small><i class="dot o"></i> في رحلة</small><b class="num">${caps.length - freeN}</b></div><div class="card st"><small><i class="dot br"></i> طلبات تنتظر</small><b class="num">${waitN}</b></div><div class="card st"><small>رحلات نشطة</small><b class="num lime-t">${L.length}</b></div></div>
-    <div class="card mapc"><div class="mapbox ops" id="liveMap"></div><div class="lg2"><span><i class="dot g"></i> متاح</span><span><i class="dot o"></i> في رحلة</span><span><i class="dot br"></i> طلب ينتظر كابتن</span></div></div>
+    <div class="card mapc"><div class="mapbox ops" id="liveMap"></div><div class="lg2"><span><i class="dot g"></i> متاح</span><span><i class="dot o"></i> في رحلة</span><span><i class="dot br"></i> طلب ينتظر كابتن</span><span><i class="dot heat"></i> أماكن طلبات اليوم</span></div></div>
     <div class="row between wrap"><h3>الرحلات الجارية</h3><div class="row gap"><button class="btn lime sm" data-page="book">${ic('plus', 16)} حجز رحلة لراكب</button></div></div>
     ${L.length ? `<div class="tbl ops"><table><thead><tr><th>الزبون</th><th>المسار</th><th>وقت الطلب</th><th>انتظار</th><th>الكابتن</th><th>عروض</th><th>الأجرة</th><th>الحالة</th><th>الإجراء</th></tr></thead><tbody>${L.map(row).join('')}</tbody></table></div>` : `<div class="empty">${ic('radio', 40)}<p>لا توجد رحلات جارية الآن</p></div>`}`;
   },
@@ -23,6 +23,7 @@ Object.assign(Admin, {
     const caps = d.users.filter(u => u.role === 'captain' && isOnline(u) && u.loc && (u.bot || locFresh(u.locAt || u.lastSeen, 10 * 60000)));
     caps.forEach(c => { m.set('c' + c.id, c.loc, busy(c.id) ? 'carB' : 'carA', c.name); pts.push(c.loc); }); m.keep('c', caps.map(c => 'c' + c.id));
     const wait = d.trips.filter(t => t.status === 'searching'); wait.forEach(t => { m.set('q' + t.id, t.from, 'req'); pts.push(t.from); }); m.keep('q', wait.map(t => 'q' + t.id));
+    m.heat(Heat.points()); // الخريطة الحرارية: أماكن طلبات اليوم
   },
   /* ---------- صفحة تفاصيل الرحلة ---------- */
   openTrip(id, from) { this.st.tripId = id; this.st.back = from || (this.st.page !== 'tripv' ? this.st.page : this.st.back) || 'live'; this.show('tripv'); },

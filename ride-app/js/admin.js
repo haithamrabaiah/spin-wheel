@@ -83,7 +83,7 @@ const Admin = {
   p_live() {
     const L = DB.data.trips.filter(t => ACTIVE.includes(t.status));
     this.after = () => { this.mkMap('liveMap'); };
-    return `<div class="card mapc"><div class="mapbox sm" id="liveMap"></div><div class="lg2"><span><i class="dot lime"></i> رحلة نشطة</span><span><i class="dot w"></i> كابتن متاح</span></div></div>
+    return `<div class="card mapc"><div class="mapbox sm" id="liveMap"></div><div class="lg2"><span><i class="dot lime"></i> رحلة نشطة</span><span><i class="dot w"></i> كابتن متاح</span><span><i class="dot heat"></i> أماكن طلبات اليوم</span></div></div>
     ${L.map(t => this.tripRow(t, true)).join('') || `<div class="empty">${ic('radio', 40)}<p>لا توجد رحلات نشطة الآن</p><button class="btn ghost" data-page="test">أنشئ رحلة تجريبية</button></div>`}`;
   },
   tripRow(t, big) { const r = U(t.riderId), c = U(t.captainId); return `<button class="card trow" data-trip="${t.id}"><div class="row between"><b>${esc(r?.name || '-')} ← ${esc(c?.name || 'بانتظار كابتن')}</b>${pill(t.status)}</div><div class="mute sm ell">${esc(t.from.name)} ← ${t.to ? esc(t.to.name) : 'بدون وجهة'}</div><div class="row between"><span class="mute sm num">${ago(t.createdAt)}</span><b class="num">${JOD(t.fare?.total ?? t.est?.total ?? 0)}</b></div></button>`; },
@@ -361,7 +361,7 @@ const Admin = {
     else if (this.mapMode === 'zones') { d.zones.forEach(z => m.circle('z' + z.id, z.active ? z : null, z.radius)); pts.push(...d.zones); }
     else {
       const caps = d.users.filter(u => isOnline(u) && u.loc); caps.forEach(c => { m.set('c' + c.id, c.loc, busy(c.id) ? 'car' : 'carIdle'); pts.push(c.loc); }); m.keep('c', caps.map(c => 'c' + c.id));
-      if (this.mapMode === 'live') { const act = d.trips.filter(t => ACTIVE.includes(t.status)); act.forEach(t => { m.set('p' + t.id, t.status === 'ongoing' ? null : t.from, 'pickup'); m.set('d' + t.id, t.to, 'drop'); pts.push(t.from); }); m.keep('p', act.map(t => 'p' + t.id)); m.keep('d', act.map(t => 'd' + t.id)); }
+      if (this.mapMode === 'live') { const act = d.trips.filter(t => ACTIVE.includes(t.status)); act.forEach(t => { m.set('p' + t.id, t.status === 'ongoing' ? null : t.from, 'pickup'); m.set('d' + t.id, t.to, 'drop'); pts.push(t.from); }); m.keep('p', act.map(t => 'p' + t.id)); m.keep('d', act.map(t => 'd' + t.id)); m.heat(Heat.points()); }
     }
     if (!this.mapFit && pts.length) { this.mapFit = true; setTimeout(() => m.fit(pts.length ? pts : [C0], { top: 20, minKm: 3 }), 60); }
   },

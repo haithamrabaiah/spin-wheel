@@ -599,3 +599,8 @@ img.nb-ic{width:22px;height:22px;border-radius:6px;display:block;border:0}
 .menu .seg button{width:auto;padding:7px 12px;border:0;border-radius:9px;font-size:14px;background:transparent;color:var(--ink)}
 .menu .seg button span{flex:none}
 .menu .seg button.on{background:var(--lime);color:var(--limeI);font-weight:700}
+/* الخريطة الحرارية */
+.hchip{align-self:center;display:inline-flex;align-items:center;gap:7px;padding:8px 13px;border-radius:999px;background:rgba(255,255,255,.94);color:#1b1b1b;font-size:13px;font-weight:700;box-shadow:0 2px 10px rgba(0,0,0,.14);pointer-events:none!important}
+.hchip i{width:30px;height:8px;border-radius:4px;background:linear-gradient(270deg,rgba(255,214,0,.5),#ff9a00,#e11e1e)}
+.dot.heat{background:radial-gradient(circle,#e11e1e,#ff9a00 60%,rgba(255,214,0,.5))}
+.m-heat circle{fill:#ff6a00;fill-opacity:.16;stroke:none}
