@@ -274,6 +274,7 @@ const waLink = (txt = '') => `https://wa.me/${waIntl(S().whatsapp)}${txt ? '?tex
 const refCodeOf = u => 'B' + (u.id || '').replace(/[^a-z0-9]/gi, '').toUpperCase().slice(-5).padStart(5, '7');
 function openExt(url) { try { const w = window.open(url, '_blank'); if (!w) location.href = url; } catch (e) { location.href = url; } }
 function menuGroup(title, items) {
+  if (!items.length) return '';
   return `<h3 class="mgh">${title}</h3><div class="menu">${items.map(([a, i, n, sub, cls]) => `<button data-a="${a}" class="${cls || ''}">${ic(i, 20)}<span>${n}${sub ? `<small class="mute">${sub}</small>` : ''}</span>${cls === 'red-t' ? '' : ic('chevL', 18)}</button>`).join('')}</div>`;
 }
 function helpGroups() {

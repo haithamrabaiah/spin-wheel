@@ -44,7 +44,6 @@ const Captain = {
     st.sig = sig; $('#page').hidden = true; $('#panel').hidden = false;
     const P = $('#panel'), s = this.stats(me);
     const statRow = `<div class="tri"><div class="card st"><small>أرباح اليوم</small><b class="num">${n3(s.earn)}</b></div><div class="card st"><small>رحلات اليوم</small><b class="num">${s.n}</b></div><div class="card st"><small>التقييم</small><b class="num">★ ${me.rating || 5}</b></div></div>`;
-    Extras.goalCheck(me, s.earn);
     if (o) {
       const pk = roadKm(me.loc, o.from);
       P.innerHTML = `<div class="ph req"><div class="row between"><h3>طلب رحلة جديد</h3><div class="ring" id="ring"><b class="num" id="cd"></b></div></div>
@@ -132,7 +131,7 @@ const Captain = {
       P.innerHTML = `<h1 class="pt">الإعدادات</h1><div class="card row gap"><div class="av lg">${esc(me.name[0])}</div><div class="grow"><b>${esc(me.name)}</b><div class="num mute">${esc(me.phone)}</div></div></div>
       <div class="card kv2"><div><small class="mute">السيارة</small><b>${esc(me.car?.model || '')}</b></div><div><small class="mute">اللون</small><b>${esc(me.car?.color || '')}</b></div><div><small class="mute">اللوحة</small><b class="num">${esc(me.car?.plate || '')}</b></div><div><small class="mute">التقييم</small><b class="num">★ ${me.rating || 5}</b></div></div>
       <button class="card invb" data-a="invite">${ic('gift', 26)}<span><b>ادعُ كابتن واكسب ${JOD(S().referJod ?? 1)}</b><small>بتنضاف لمحفظتك لما توافق الإدارة عليه</small></span>${ic('chevL', 18)}</button>
-      ${menuGroup('شغلي', [['goal', 'star', me.goal ? `هدف اليوم • ${JOD(me.goal)}` : 'هدف اليوم'], ...(canAutoOpen() ? [['autoOpen', 'bell', 'فتح التطبيق عند الطلب']] : []), ...(canBubble() ? [['bubble', 'car', 'الأيقونة العائمة']] : [])])}
+      ${menuGroup('شغلي', [...(canAutoOpen() ? [['autoOpen', 'bell', 'فتح التطبيق عند الطلب']] : []), ...(canBubble() ? [['bubble', 'car', 'الأيقونة العائمة']] : [])])}
       ${menuGroup('الحساب', [['pass', 'key', 'تغيير كلمة المرور'], ['invite', 'users', 'دعوة كابتن']])}
       ${menuGroup('الإشعارات', [['notifs', 'inbox', 'الإشعارات'], ['notifOn', 'bell', 'تفعيل إشعارات الجهاز'], ['sndTest', 'bell', 'جرّب نغمة الطلب']])}
       ${helpGroups()}${dangerGroup()}`;
