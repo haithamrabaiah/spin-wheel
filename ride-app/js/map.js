@@ -416,7 +416,7 @@ class MapView {
   }
   static mkSvg(k, label) {
     // مجسم السيارة (صورة من فوق) وبيلف حسب اتجاه الكابتن
-    const car = () => `<g class="rot"><ellipse cx="1.5" cy="2" rx="11" ry="22" fill="#000" opacity=".16"/><image href="icons/car-top.png" x="-10.5" y="-23" width="21" height="46"/></g>`;
+    const car = () => `<g class="rot"><ellipse cx="1.8" cy="2.5" rx="13.5" ry="27" fill="#000" opacity=".16"/><image href="icons/car-top.png" x="-13" y="-28.5" width="26" height="57"/></g>`;
     if (k === 'car') return `<circle r="20" fill="#0C5235" opacity=".18"/>${car('#0C5235')}`;
     if (k === 'carIdle') return car('#f4f4f4');
     // أسهم الكباتن بلوحة الإدارة: أخضر متاح، برتقالي في رحلة
