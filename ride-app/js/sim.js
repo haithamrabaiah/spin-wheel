@@ -69,7 +69,7 @@ const Sim = {
       const p = along(path, r.pos / total); Admin.map.set('simCar', { lat: p.lat, lng: p.lng }, 'car');
       const pr = $('#simProg'), fr = $('#simFare');
       if (pr) pr.textContent = `${r.pos.toFixed(2)} من ${total.toFixed(2)} كم`;
-      if (fr) fr.textContent = `العداد: ${JOD(calcFare({ km: r.pos, from: s.a }).total)}`;
+      if (fr) fr.textContent = `العداد: ${JOD(calcFare({ km: r.pos, mins: r.pos / 40 * 60, from: s.a }).total)}`;
       if (r.pos >= total) { this.stop(true); const out = $('#simOut'); if (out) { out.innerHTML = this.result(s.km, s.route.mins, s.a, true) + this.player(); $$('[data-sim]', out).forEach(b => b.onclick = e => { e.preventDefault(); e.stopPropagation(); this.act(b.dataset.sim); }); } return; }
       r.timer = setTimeout(step, 1000);
     };
