@@ -66,10 +66,8 @@ const Rider = {
     <div class="tri"><div class="card st">${ic('route', 20)}<small>المسافة</small><b class="num">${r.km.toFixed(1)} كم</b></div><div class="card st">${ic('clock', 20)}<small>المدة</small><b class="num">${r.mins} دقيقة</b></div><button class="card st" data-a="openWallet">${ic('wallet', 20)}<small>المحفظة</small><b>${f.wallet > 0 ? '-' + n3(f.wallet) : 'مغلقة'}</b></button></div>
     ${promo?.err ? `<div class="alert bad">${esc(promo.err)}</div>` : ''}
     ${fareRows(f, false, 'rider')}
-    ${Extras.prefsPick(st.prefs)}
     <p class="mute sm">السعر تقديري حسب المسافة والوقت، والمبلغ النهائي حسب المسافة والوقت الفعليين.${f.wallet > 0 ? ` بينخصم ${JOD(f.wallet)} من محفظتك.` : ''}</p>
-    <button class="btn lime big" data-a="request"><span>اطلب ${esc(S().serviceName)}</span><b class="num">${JOD(f.cash)}</b></button>
-    <button class="lnk center-b" data-a="saveRoute">⭐ احفظه كمشوار ثابت</button></div>`;
+    <button class="btn lime big" data-a="request"><span>اطلب ${esc(S().serviceName)}</span><b class="num">${JOD(f.cash)}</b></button></div>`;
   },
   tripPanel(t, me) {
     const c = U(t.captainId);
