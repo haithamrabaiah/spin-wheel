@@ -34,7 +34,7 @@ service cloud.firestore {
     }
 
     // الحسابات: ما حدا بيقدر يغير رتبته أو حالته أو يفعّل حسابه لحاله، إلا الإدارة.
-    // المصاري والنقاط والتقييم: ما بتتغير إلا بعملية حقيقية بيتأكد منها السيرفر (نهاية رحلة، دعوة، دولاب الحظ، استبدال نقاط، أو صرف).
+    // المصاري والنقاط والتقييم: ما بتتغير إلا بعملية حقيقية بيتأكد منها السيرفر (نهاية رحلة، دعوة، استبدال نقاط، أو صرف).
     function MONEY() { return ['wallet', 'points', 'trips', 'rating', 'cancels', 'lastTrip', 'lastRef', 'refPaid', 'refBy']; }
     function wOld() { return num(resource.data, 'wallet'); }
     function wNew() { return num(request.resource.data, 'wallet'); }
@@ -54,18 +54,12 @@ service cloud.firestore {
         && get(/databases/$(database)/documents/users/$(x)).data.get('refPaid', null) == null;
     }
     function refJod() { return changed().hasAny(['lastRef']) && refDone(request.resource.data.get('lastRef', null), resource.data.id) ? setv('referJod', 1) : 0; }
-    // صرف بس (رسوم إلغاء، دولاب خسران...): المحفظة والنقاط ما بيزيدوا
+    // صرف بس (رسوم إلغاء...): المحفظة والنقاط ما بيزيدوا
     // للحساب نفسه: بنفحص حقول المصاري بس، وباقي الحقول العادية (الموقع، الحالة...) مسموحة معها
     function mk(ks) { return changed().intersection(MONEY().toSet()).hasOnly(ks); }
     function spendOk() { return mk(['wallet', 'points', 'cancels']) && wNew() <= wOld() && pNew() <= pOld() && num(request.resource.data, 'cancels') >= num(resource.data, 'cancels'); }
     // استبدال النقاط برصيد حسب سعر النقطة
     function redeemOk() { return mk(['wallet', 'points']) && pNew() >= 0 && pNew() < pOld() && wNew() - wOld() <= (pOld() - pNew()) * setv('pointValue', 0.001) + 0.001; }
-    // دولاب الحظ: لازم يكون معه سعر اللفة، وبيندفع، والجائزة بحد أقصى
-    function wheelOk() {
-      return mk(['wallet', 'points']) && pOld() >= get(/databases/$(database)/documents/meta/wheel).data.get('cost', 1000)
-        && pNew() <= pOld() - get(/databases/$(database)/documents/meta/wheel).data.get('cost', 1000) + 5000 && pNew() >= 0
-        && wNew() - wOld() <= 20;
-    }
     // الكابتن أنهى رحلته: محفظته بتتغير بالضبط (من محفظة الراكب - العمولة)، ورحلاته +1
     function capTripOk() {
       return mk(['wallet', 'trips', 'lastTrip', 'lastRef']) && changed().hasAll(['lastTrip'])
@@ -104,9 +98,9 @@ service cloud.firestore {
         && ((request.resource.data.role == 'rider' && request.resource.data.status == 'active')
           || (request.resource.data.role == 'captain' && request.resource.data.status == 'pending'))));
       allow update: if noPass() && (isAdmin() || (signedIn() && protSame() && (
-        // صاحب الحساب: بيعدّل بياناته العادية، أو بيصرف، أو بيستبدل نقاط، أو دولاب الحظ، أو نهاية رحلته ككابتن
+        // صاحب الحساب: بيعدّل بياناته العادية، أو بيصرف، أو بيستبدل نقاط، أو نهاية رحلته ككابتن
         (selfMine() && (same('status') || request.resource.data.status == 'deleted')
-          && (!changed().hasAny(MONEY()) || spendOk() || redeemOk() || wheelOk() || capTripOk() || setRefOk()))
+          && (!changed().hasAny(MONEY()) || spendOk() || redeemOk() || capTripOk() || setRefOk()))
         // حساب غيره: بس عمليات محددة بيتأكد منها السيرفر
         || (same('status') && (rateOk() || riderTripOk() || refOk()))
       )));
@@ -151,8 +145,8 @@ service cloud.firestore {
     }
     match /promos/{id} {
       allow read: if signedIn();
-      // أكواد الخصم بس من الإدارة، أو كود لمرة وحدة لصاحب جائزة دولاب الحظ
-      allow create: if isAdmin() || (noPass() && owns(request.resource.data.get('userId', null)) && request.resource.data.get('maxUses', 0) == 1 && num(request.resource.data, 'used') == 0);
+      // أكواد الخصم بس من الإدارة
+      allow create: if isAdmin();
       allow update: if isAdmin() || (signedIn() && noPass() && changed().hasOnly(['used', 'usedBy']) && num(request.resource.data, 'used') == num(resource.data, 'used') + 1);
       allow delete: if isAdmin();
     }
@@ -186,10 +180,10 @@ service cloud.firestore {
         && request.resource.data.status == 'pending';
       allow read, update, delete: if isAdmin();
     }
-    // الإعدادات للإدارة بس، ودولاب الحظ بيتحدث مع كل لفة
+    // الإعدادات للإدارة بس (دولاب الحظ انشال من التطبيق)
     match /meta/{doc} {
       allow read: if signedIn();
-      allow write: if isAdmin() || (doc == 'wheel' && signedIn());
+      allow write: if isAdmin();
     }
   }
 }

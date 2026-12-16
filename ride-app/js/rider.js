@@ -45,7 +45,7 @@ const Rider = {
     const s = S(), near = DB.data.users.filter(u => isOnline(u) && !busy(u.id) && u.loc).map(u => hav(u.loc, this.st.from)).sort((a, b) => a - b)[0];
     return `<h2 class="ttl">إلى أين تريد الذهاب يا ${esc(me.name)}؟</h2>
     <div class="card svc"><div class="row between"><b>${esc(s.serviceName)}</b>${ic('car', 26)}</div><div class="row gap mute sm">${ic('gift', 18)} نقاط: <b class="lime-t num">${me.points || 0}</b></div>
-    <div class="tri sm3"><span class="chip2">${ic('clock', 17)} ${near != null ? etaMin(near * 1.3) + ' دقيقة' : 'لا يوجد'}</span><button class="chip2" data-a="openWallet">${ic('wallet', 17)} ${me.walletOn !== false && (me.wallet || 0) >= (s.walletPerTrip ?? .25) ? `<span class="num">${JOD(me.wallet)}</span>` : 'المحفظة مغلقة'}</button><button class="chip2 lime-t" data-a="openWheel">${ic('gift', 17)} ${me.points || 0}</button></div></div>
+    <div class="tri sm3"><span class="chip2">${ic('clock', 17)} ${near != null ? etaMin(near * 1.3) + ' دقيقة' : 'لا يوجد'}</span><button class="chip2" data-a="openWallet">${ic('wallet', 17)} ${me.walletOn !== false && (me.wallet || 0) >= (s.walletPerTrip ?? .25) ? `<span class="num">${JOD(me.wallet)}</span>` : 'المحفظة مغلقة'}</button><button class="chip2 lime-t" data-a="goSettings">${ic('gift', 17)} ${me.points || 0}</button></div></div>
     ${Extras.routesRow(me)}
     <div class="two btns"><button class="btn outline" data-a="where">${ic('pin', 20)} إلى أين</button><button class="btn lime" data-a="noDest">اطلب الآن بدون وجهة</button></div>`;
   },
@@ -145,7 +145,7 @@ const Rider = {
     } else if (st.tab === 'prizes') {
       const w = Wheel.data(), L = w.spins.filter(x => x.userId === me.id);
       const stt = x => x.status === 'delivered' ? ['تم التسليم', 'ok'] : x.status === 'auto' ? ['أضيفت تلقائياً', 'ok'] : ['بانتظار التسليم', 'warn'];
-      P.innerHTML = `<div class="row gap"><button class="icbtn" data-a="openWheel" aria-label="رجوع">${ic('chevR', 22)}</button><h1 class="pt">جوائزي</h1></div>
+      P.innerHTML = `<div class="row gap"><button class="icbtn" data-a="backSettings" aria-label="رجوع">${ic('chevR', 22)}</button><h1 class="pt">جوائزي</h1></div>
       <div class="card row between"><span>نقاطك المتبقية</span><b class="num lime-t">${me.points || 0}</b></div>
       ${L.map(x => `<div class="card capc"><div class="row between"><b>${ic('gift', 18)} ${esc(x.prizeName)}</b><span class="pill ${stt(x)[1]}">${stt(x)[0]}</span></div><small class="mute num">${arDate(x.at)}</small><div class="sm">طريقة الاستلام: ${esc(x.note)}${x.code ? ` • الكود <b class="num">${esc(x.code)}</b>` : ''}</div></div>`).join('') || `<div class="empty">${ic('gift', 40)}<p>لسا ما ربحت جوائز</p></div>`}`;
     } else if (st.tab === 'wallet') {
@@ -163,7 +163,7 @@ const Rider = {
       <div class="card row gap"><div class="av lg">${esc(me.name[0])}</div><div class="grow"><b>${esc(me.name)}</b><div class="num mute">${esc(me.phone)}</div></div><button class="icbtn" data-a="editName" aria-label="تعديل">${ic('edit', 20)}</button></div>
       <div class="two"><button class="card st" data-a="openWallet"><small>رصيد المحفظة</small><b class="num ${me.wallet < 0 ? 'red-t' : ''}">${JOD(me.wallet || 0)}</b><span class="lnk">فتح المحفظة</span></button><div class="card st"><small>نقاط الولاء</small><b class="num lime-t">${me.points || 0}</b><button class="lnk" data-a="redeem" ${canRedeem ? '' : 'disabled'}>${canRedeem ? 'استبدال بـ ' + JOD(me.points * s.pointValue) : `تحتاج ${s.minRedeem} نقطة للاستبدال`}</button></div></div>
       <button class="card invb" data-a="invite">${ic('gift', 26)}<span><b>ادعُ صديق واكسب ${S().referPts ?? 200} نقطة</b><small>شارك كود الدعوة تبعك</small></span>${ic('chevL', 18)}</button>
-      ${menuGroup('رحلاتي ومكافآتي', [['myTrips', 'history', 'رحلاتي'], ['openWheel', 'gift', 'دولاب الحظ'], ['myPrizes', 'star', 'جوائزي']])}
+      ${menuGroup('رحلاتي ومكافآتي', [['myTrips', 'history', 'رحلاتي'], ...((DB.data.wheel?.spins || []).some(x => x.userId === me.id) ? [['myPrizes', 'star', 'جوائزي']] : [])])}
       ${menuGroup('ميزات BOB CAR', [['routes', 'pin', 'مشاويري الثابتة'], ['family', 'wa', me.family?.phone ? `طمّن أهلك • ${esc(me.family.name)}` : 'طمّن أهلك'], ...(canBubble() ? [['bubble', 'car', 'الأيقونة العائمة']] : [])])}
       ${menuGroup('الحساب', [['editName', 'edit', 'تعديل الاسم'], ['pass', 'key', 'تغيير كلمة المرور'], ['invite', 'users', 'دعوة صديق']])}
       ${menuGroup('تنبيهات الجهاز', [['notifOn', 'bell', 'تفعيل إشعارات الجهاز'], ['mktToggle', 'gift', me.mktOptIn === false ? 'تشغيل إشعارات العروض' : 'إيقاف إشعارات العروض']])}
@@ -190,7 +190,7 @@ const Rider = {
       clearPromo: () => { st.promo = ''; this.render(true); },
       openWallet: () => { const b2 = $('[data-tab="wallet"]'); b2 && b2.click(); },
       myTrips: () => { st.tab = 'trips'; this.render(true); },
-      openWheel: () => { st.tab = 'wheel'; this.render(true); },
+      openWheel: () => { st.tab = 'settings'; this.render(true); }, // دولاب الحظ انشال من التطبيق
       myPrizes: () => { st.tab = 'prizes'; this.render(true); },
       spin: () => this.spin(),
       mktToggle: () => { DB.tx(db => { const u = db.users.find(x => x.id === me.id); u.mktOptIn = u.mktOptIn === false; }); toast(U(me.id).mktOptIn === false ? 'تم إيقاف إشعارات العروض' : 'تم تشغيل إشعارات العروض', 'ok'); window.Native && Native.syncMarketing && Native.syncMarketing(); this.render(true); },

@@ -22,7 +22,7 @@ const Admin = {
   unmount() { this.map && this.map.destroy(); this.map = null; this.root.onclick = null; this.ro && this.ro.disconnect(); },
   nav() {
     const d = DB.data, badges = { approvals: d.users.filter(u => u.status === 'pending').length, topups: d.topups.filter(t => t.status === 'pending').length, resets: d.resets.filter(r => r.status === 'pending').length, inbox: d.inbox.filter(m => !m.read).length, live: d.trips.filter(t => ACTIVE.includes(t.status)).length };
-    $('#nav').innerHTML = PAGES.filter(p => this.can(p[0])).map(([k, i, n]) => `<button class="navi ${k === this.st.page ? 'on' : ''}" data-page="${k}">${ic(i, 22)}<span>${n}</span>${cntBadge(badges[k])}</button>`).join('');
+    $('#nav').innerHTML = PAGES.filter(p => this.can(p[0]) && (p[0] !== 'wheel' || (DB.data.wheel?.spins || []).some(x => x.status === 'pending'))).map(([k, i, n]) => `<button class="navi ${k === this.st.page ? 'on' : ''}" data-page="${k}">${ic(i, 22)}<span>${n}</span>${cntBadge(badges[k])}</button>`).join('');
     $('#livei').innerHTML = `مباشر ${badges.live} <i class="ld"></i>`;
   },
   show(p) {
