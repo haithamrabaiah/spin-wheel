@@ -10,6 +10,11 @@ service cloud.firestore {
     // ممنوع تخزين كلمات المرور بقاعدة البيانات نهائياً
     function noPass() { return !request.resource.data.keys().hasAny(['pass']); }
     function same(k) { return request.resource.data.get(k, null) == resource.data.get(k, null); }
+    function D() { return /databases/$(database)/documents; }
+    // إعدادات التطبيق (الأجرة والمحفظة والنقاط) من السيرفر نفسه، مش من جهاز المستخدم
+    function setv(k, d) { return exists(/databases/$(database)/documents/meta/settings) ? get(/databases/$(database)/documents/meta/settings).data.get(k, d) : d; }
+    function num(m, k) { return m.get(k, 0) is number ? m.get(k, 0) : 0; }
+    function changed() { return request.resource.data.diff(resource.data).affectedKeys(); }
     // هل المستخدم (بالرقم التعريفي تبعه بالتطبيق) هو نفسه اللي داخل هسا؟
     function owns(id) {
       return id is string && signedIn()
@@ -28,49 +33,137 @@ service cloud.firestore {
       allow write: if isAdmin();
     }
 
-    // الحسابات: ما حدا بيقدر يغير رتبته أو حالته أو يفعّل حسابه لحاله، إلا الإدارة
+    // الحسابات: ما حدا بيقدر يغير رتبته أو حالته أو يفعّل حسابه لحاله، إلا الإدارة.
+    // المصاري والنقاط والتقييم: ما بتتغير إلا بعملية حقيقية بيتأكد منها السيرفر (نهاية رحلة، دعوة، دولاب الحظ، استبدال نقاط، أو صرف).
+    function MONEY() { return ['wallet', 'points', 'trips', 'rating', 'cancels', 'lastTrip', 'lastRef', 'refPaid', 'refBy']; }
+    function wOld() { return num(resource.data, 'wallet'); }
+    function wNew() { return num(request.resource.data, 'wallet'); }
+    function pOld() { return num(resource.data, 'points'); }
+    function pNew() { return num(request.resource.data, 'points'); }
+    function protSame() { return same('role') && same('authUid') && same('perms') && same('id'); }
+    // رحلة انتهت بنفس الدفعة (كانت مش منتهية قبلها): هيك ما بتنحسب مرتين
+    function tripDone(t) {
+      return t is string && getAfter(/databases/$(database)/documents/trips/$(t)).data.get('status', '') == 'completed'
+        && (!exists(/databases/$(database)/documents/trips/$(t)) || get(/databases/$(database)/documents/trips/$(t)).data.get('status', '') != 'completed');
+    }
+    function tripA(t) { return getAfter(/databases/$(database)/documents/trips/$(t)).data; }
+    // دعوة انصرفت مكافأتها بنفس الدفعة لأول مرة، والمدعو فعلاً مسجّل بكود هالحساب
+    function refDone(x, me) {
+      return x is string && x != me && getAfter(/databases/$(database)/documents/users/$(x)).data.get('refBy', '') == me
+        && getAfter(/databases/$(database)/documents/users/$(x)).data.get('refPaid', null) != null
+        && get(/databases/$(database)/documents/users/$(x)).data.get('refPaid', null) == null;
+    }
+    function refJod() { return changed().hasAny(['lastRef']) && refDone(request.resource.data.get('lastRef', null), resource.data.id) ? setv('referJod', 1) : 0; }
+    // صرف بس (رسوم إلغاء، دولاب خسران...): المحفظة والنقاط ما بيزيدوا
+    // للحساب نفسه: بنفحص حقول المصاري بس، وباقي الحقول العادية (الموقع، الحالة...) مسموحة معها
+    function mk(ks) { return changed().intersection(MONEY().toSet()).hasOnly(ks); }
+    function spendOk() { return mk(['wallet', 'points', 'cancels']) && wNew() <= wOld() && pNew() <= pOld() && num(request.resource.data, 'cancels') >= num(resource.data, 'cancels'); }
+    // استبدال النقاط برصيد حسب سعر النقطة
+    function redeemOk() { return mk(['wallet', 'points']) && pNew() >= 0 && pNew() < pOld() && wNew() - wOld() <= (pOld() - pNew()) * setv('pointValue', 0.001) + 0.001; }
+    // دولاب الحظ: لازم يكون معه سعر اللفة، وبيندفع، والجائزة بحد أقصى
+    function wheelOk() {
+      return mk(['wallet', 'points']) && pOld() >= get(/databases/$(database)/documents/meta/wheel).data.get('cost', 1000)
+        && pNew() <= pOld() - get(/databases/$(database)/documents/meta/wheel).data.get('cost', 1000) + 5000 && pNew() >= 0
+        && wNew() - wOld() <= 20;
+    }
+    // الكابتن أنهى رحلته: محفظته بتتغير بالضبط (من محفظة الراكب - العمولة)، ورحلاته +1
+    function capTripOk() {
+      return mk(['wallet', 'trips', 'lastTrip', 'lastRef']) && changed().hasAll(['lastTrip'])
+        && tripDone(request.resource.data.lastTrip) && tripA(request.resource.data.lastTrip).get('captainId', '') == resource.data.id
+        && num(request.resource.data, 'trips') == num(resource.data, 'trips') + 1
+        && math.abs(wNew() - (wOld() + num(tripA(request.resource.data.lastTrip), 'walletUsed') - num(tripA(request.resource.data.lastTrip), 'commission') + refJod())) < 0.006;
+    }
+    // كابتن الرحلة بيخصم من محفظة الراكب المبلغ المسجل بالرحلة بالضبط، وبيضيفله نقاط الرحلة
+    function riderTripOk() {
+      return changed().hasOnly(['wallet', 'points', 'lastTrip', 'refPaid']) && changed().hasAll(['lastTrip'])
+        && tripDone(request.resource.data.lastTrip) && tripA(request.resource.data.lastTrip).get('riderId', '') == resource.data.id
+        && owns(tripA(request.resource.data.lastTrip).get('captainId', null))
+        && math.abs(wNew() - (wOld() - num(tripA(request.resource.data.lastTrip), 'walletUsed'))) < 0.006
+        && pNew() >= pOld() && pNew() - pOld() <= num(tripA(request.resource.data.lastTrip), 'total') * setv('pointsPerJod', 10) + setv('referPts', 200) + 1;
+    }
+    // مكافأة الدعوة لصاحب الكود (مرة وحدة لكل مدعو)
+    function refOk() {
+      return changed().hasOnly(['wallet', 'points', 'lastRef']) && refDone(request.resource.data.get('lastRef', null), resource.data.id)
+        && pNew() >= pOld() && pNew() - pOld() <= setv('referPts', 200) && wNew() >= wOld() && wNew() - wOld() <= setv('referJod', 1) + 0.001;
+    }
+    // ربط كود الدعوة بعد التسجيل: مرة وحدة بس، ومش لحاله، وقبل ما تنصرف المكافأة
+    function setRefOk() {
+      return mk(['refBy']) && resource.data.get('refBy', null) == null && request.resource.data.refBy is string
+        && request.resource.data.refBy != resource.data.id && resource.data.get('refPaid', null) == null;
+    }
+    // تقييم الكابتن من الراكب: بس رقم التقييم، بين 1 و 5
+    function rateOk() { return changed().hasOnly(['rating']) && request.resource.data.rating is number && request.resource.data.rating >= 1 && request.resource.data.rating <= 5; }
+    function selfMine() { return signedIn() && resource.data.get('authUid', '') == request.auth.uid; }
+
     match /users/{id} {
       allow read: if signedIn();
       allow create: if noPass() && (isAdmin() || (signedIn()
         && request.resource.data.authUid == request.auth.uid && request.resource.data.id == id
+        && num(request.resource.data, 'wallet') <= setv('signupWallet', 10) && num(request.resource.data, 'points') == 0
+        && num(request.resource.data, 'trips') == 0 && num(request.resource.data, 'rating') <= 5
         && ((request.resource.data.role == 'rider' && request.resource.data.status == 'active')
           || (request.resource.data.role == 'captain' && request.resource.data.status == 'pending'))));
-      allow update: if noPass() && (isAdmin() || (signedIn() && same('role') && same('authUid') && same('perms') && same('id')
-        && (same('status') || (resource.data.authUid == request.auth.uid && request.resource.data.status == 'deleted'))));
+      allow update: if noPass() && (isAdmin() || (signedIn() && protSame() && (
+        // صاحب الحساب: بيعدّل بياناته العادية، أو بيصرف، أو بيستبدل نقاط، أو دولاب الحظ، أو نهاية رحلته ككابتن
+        (selfMine() && (same('status') || request.resource.data.status == 'deleted')
+          && (!changed().hasAny(MONEY()) || spendOk() || redeemOk() || wheelOk() || capTripOk() || setRefOk()))
+        // حساب غيره: بس عمليات محددة بيتأكد منها السيرفر
+        || (same('status') && (rateOk() || riderTripOk() || refOk()))
+      )));
       allow delete: if isAdmin() || (signedIn() && resource.data.status == 'rejected');
     }
 
-    // الرحلات: الراكب صاحب الرحلة، والكابتن تبعها، والإدارة
+    // الرحلات: الراكب صاحب الرحلة، والكابتن تبعها، والإدارة.
+    // نهاية الرحلة بس من كابتنها، والمبالغ لازم تكون منطقية، وبعد ما تنتهي ما حدا بيغيّر أرقامها إلا الإدارة.
+    function FIN() { return ['status', 'fare', 'walletUsed', 'total', 'commission', 'commissionRate', 'captainNet', 'cashDue', 'settled', 'riderId', 'captainId', 'km']; }
+    function MONEYT() { return ['walletUsed', 'total', 'commission', 'commissionRate', 'captainNet', 'cashDue', 'settled']; }
+    function finishOk() {
+      return owns(resource.data.get('captainId', null)) && same('captainId') && same('riderId')
+        && request.resource.data.walletUsed is number && request.resource.data.walletUsed >= 0 && request.resource.data.walletUsed <= setv('walletPerTrip', 0.25) + 0.001
+        && request.resource.data.total is number && request.resource.data.total >= 0
+        && request.resource.data.commission is number && request.resource.data.commission >= request.resource.data.total * setv('commission', 0.07) - 0.011;
+    }
     match /trips/{id} {
       allow read: if signedIn();
-      allow create: if noPass() && (isAdmin() || owns(request.resource.data.get('riderId', null)));
-      allow update: if noPass() && (isAdmin() || resource.data.status == 'searching'
-        || owns(resource.data.get('riderId', null)) || owns(resource.data.get('captainId', null)));
+      allow create: if noPass() && (isAdmin() || (owns(request.resource.data.get('riderId', null))
+        && request.resource.data.get('status', '') == 'searching' && !request.resource.data.keys().hasAny(MONEYT())));
+      allow update: if noPass() && (isAdmin() || (
+        resource.data.get('status', '') in ['completed', 'cancelled']
+          ? (!changed().hasAny(FIN()) && (owns(resource.data.get('riderId', null)) || owns(resource.data.get('captainId', null))))
+          : ((resource.data.status == 'searching' || owns(resource.data.get('riderId', null)) || owns(resource.data.get('captainId', null)))
+            && same('riderId')
+            && (request.resource.data.get('status', '') == 'completed' ? finishOk() : !changed().hasAny(MONEYT())))));
       allow delete: if isAdmin();
     }
 
-    // الحركات المالية والإشعارات والأكواد والرسائل وطلبات الشحن
+    // الحركات المالية والإشعارات والأكواد والرسائل وطلبات الشحن: كل واحد بيشوف تبعه بس
     match /tx/{id} {
-      allow read, create: if signedIn() && noPass();
+      allow read: if isAdmin() || owns(resource.data.get('userId', null));
+      allow create: if signedIn() && noPass() && request.resource.data.get('userId', null) is string;
       allow update, delete: if isAdmin();
     }
     match /notifs/{id} {
-      allow read: if signedIn();
-      allow create, update: if signedIn() && noPass();
-      allow delete: if isAdmin();
+      allow read: if isAdmin() || (signedIn() && resource.data.get('target', '') in ['all', 'captains', 'riders']) || owns(resource.data.get('target', null));
+      // الإشعارات العامة للكل بس من الإدارة
+      allow create: if isAdmin() || (signedIn() && noPass() && request.resource.data.get('target', null) is string
+        && !(request.resource.data.target in ['all', 'captains', 'riders']));
+      allow update, delete: if isAdmin();
     }
     match /promos/{id} {
       allow read: if signedIn();
-      allow create, update: if signedIn() && noPass();
+      // أكواد الخصم بس من الإدارة، أو كود لمرة وحدة لصاحب جائزة دولاب الحظ
+      allow create: if isAdmin() || (noPass() && owns(request.resource.data.get('userId', null)) && request.resource.data.get('maxUses', 0) == 1 && num(request.resource.data, 'used') == 0);
+      allow update: if isAdmin() || (signedIn() && noPass() && changed().hasOnly(['used', 'usedBy']) && num(request.resource.data, 'used') == num(resource.data, 'used') + 1);
       allow delete: if isAdmin();
     }
     match /inbox/{id} {
-      allow read: if signedIn();
-      allow create, update: if signedIn() && noPass();
-      allow delete: if isAdmin();
+      allow read: if isAdmin() || owns(resource.data.get('userId', null));
+      allow create: if isAdmin() || (noPass() && owns(request.resource.data.get('userId', null)));
+      allow update, delete: if isAdmin();
     }
     match /topups/{id} {
-      allow read, create: if signedIn() && noPass();
+      allow read: if isAdmin() || owns(resource.data.get('userId', null));
+      allow create: if isAdmin() || (noPass() && owns(request.resource.data.get('userId', null)) && request.resource.data.get('status', '') == 'pending');
       allow update, delete: if isAdmin();
     }
 

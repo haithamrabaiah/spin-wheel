@@ -330,6 +330,7 @@ function payReferral(db, invitee) {
   const inv = db.users.find(u => u.id === invitee.refBy); invitee.refPaid = now();
   const s = db.settings, pts = s.referPts ?? 200, jod = s.referJod ?? 1;
   if (inv && inv.status === 'active') {
+    inv.lastRef = invitee.id; // السيرفر بيتأكد إنه المكافأة لدعوة حقيقية ومرة وحدة
     if (inv.role === 'captain') { inv.wallet = r2((inv.wallet || 0) + jod); addTx(db, inv.id, jod, `مكافأة دعوة ${invitee.name}`); notify(db, inv.id, 'مكافأة دعوة 🎁', `انضم ${invitee.name} بكود دعوتك، وانضاف ${JOD(jod)} لمحفظتك.`); }
     else { inv.points = (inv.points || 0) + pts; notify(db, inv.id, 'مكافأة دعوة 🎁', `${invitee.name} كمّل أول رحلة بكود دعوتك، وانضافلك ${pts} نقطة.`); }
   }

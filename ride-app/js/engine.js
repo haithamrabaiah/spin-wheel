@@ -97,7 +97,9 @@ const Engine = {
     const mins = trip.startAt ? Math.max(0, (t - trip.startAt) / 60000) : (trip.est?.mins || 0); // مدة الرحلة الفعلية
     const fare = calcFare({ km, mins, from: trip.from, promo, rider });
     if (rider && rider.refBy && !rider.refPaid && typeof payReferral === 'function') payReferral(db, rider);
-    trip.fare = fare; trip.km = r3(km); trip.status = 'completed'; trip.endAt = t; trip.leg = null; trip.rated = false; trip.settled = true;
+    // walletUsed/total على مستوى الرحلة، وlastTrip على الحسابين: السيرفر بيتأكد إنه أي حركة مصاري مربوطة برحلة انتهت بنفس اللحظة
+    trip.fare = fare; trip.walletUsed = fare.wallet || 0; trip.total = fare.total; trip.km = r3(km); trip.status = 'completed';
+    if (rider) rider.lastTrip = trip.id; if (cap) cap.lastTrip = trip.id; trip.endAt = t; trip.leg = null; trip.rated = false; trip.settled = true;
     if (!trip.to) trip.to = { name: 'رحلة بدون وجهة • نقطة النزول', lat: end.lat, lng: end.lng, open: true };
     // العمولة: داخلية للإدارة فقط
     const rate = s.commission ?? 0.07, comm = r2(fare.total * rate);

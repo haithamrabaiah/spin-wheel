@@ -179,6 +179,24 @@ const Cloud = (() => {
     }
   }
 
+  /* كل التعديلات اللي صارت مع بعض بتنرفع دفعة وحدة (يا كلها يا ولا شي):
+     هيك السيرفر بيقدر يتأكد إنه خصم المحفظة صار مع نهاية رحلة حقيقية بنفس اللحظة.
+     لو الدفعة انرفضت، بنرفع كل تعديل لحاله عشان ما يضيع شي مسموح. */
+  async function commit(jobs) {
+    if (!jobs.length) return;
+    const one = j => (j.del ? j.ref.delete() : j.ref.set(j.data, { merge: j.merge })).catch(err => console.warn('cloud write', j.key, err.code));
+    const put = (b, j) => j.del ? b.delete(j.ref) : b.set(j.ref, j.data, { merge: j.merge });
+    for (let i = 0; i < jobs.length; i += 400) {
+      const part = jobs.slice(i, i + 400);
+      if (part.length === 1) { await one(part[0]); continue; }
+      const tryB = async js => { const b = fs.batch(); js.forEach(j => put(b, j)); try { await b.commit(); return true; } catch (err) { console.warn('cloud batch', err.code); return false; } };
+      if (await tryB(part)) continue;
+      // إذا تعديل واحد انرفض، بنرفع الباقي مع بعض (عشان ما تتأثر نهاية الرحلة والمحافظ) وبنجرب المرفوض لحاله
+      let done = false;
+      if (part.length <= 12) for (const j of part) { if (await tryB(part.filter(x => x !== j))) { await one(j); done = true; break; } }
+      if (!done) await Promise.all(part.map(one));
+    }
+  }
   /* ---------- رفع التعديلات المحلية للسيرفر ---------- */
   function schedule(ms = 250) { clearTimeout(C.timer); C.timer = setTimeout(push, ms); }
   async function push() {
@@ -204,13 +222,13 @@ const Cloud = (() => {
           }
           const part = {}; keys.forEach(k => { part[k] = e[k] === undefined ? FV.delete() : e[k]; });
           C.last[key] = e; C.at[key] = t;
-          jobs.push(fs.collection(col).doc(it.id).set(prev ? part : e, { merge: !!prev }).catch(err => console.warn('cloud write', key, err.code)));
+          jobs.push({ key, ref: fs.collection(col).doc(it.id), data: prev ? part : e, merge: !!prev });
         }
         if (admin) for (const key of Object.keys(C.last)) { // حذف من الإدارة
           if (!key.startsWith(col + '/') || seen.has(key)) continue;
           const id = key.slice(col.length + 1), old = dec(C.last[key]); delete C.last[key];
-          jobs.push(fs.collection(col).doc(id).delete().catch(err => console.warn('cloud delete', key, err.code)));
-          if (col === 'users' && old.phone && old.role) jobs.push(fs.collection('logins').doc(loginId(old.role, old.phone)).delete().catch(() => { }));
+          jobs.push({ key, ref: fs.collection(col).doc(id), del: true });
+          if (col === 'users' && old.phone && old.role) jobs.push({ key: 'logins', ref: fs.collection('logins').doc(loginId(old.role, old.phone)), del: true });
         }
       }
       for (const name of META) {
@@ -220,9 +238,9 @@ const Cloud = (() => {
         if (!keys.length) continue;
         const part = {}; keys.forEach(k => { part[k] = e[k] === undefined ? FV.delete() : e[k]; });
         C.last[key] = e;
-        jobs.push(fs.collection('meta').doc(name).set(prev ? part : e, { merge: !!prev }).catch(err => console.warn('cloud meta write', name, err.code)));
+        jobs.push({ key, ref: fs.collection('meta').doc(name), data: prev ? part : e, merge: !!prev });
       }
-      await Promise.all(jobs);
+      await commit(jobs);
       if (wait) schedule(wait + 50);
     } finally {
       C.pushing = false;
