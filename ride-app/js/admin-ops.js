@@ -119,7 +119,7 @@ Object.assign(Admin, {
         const rt = b.to ? await Geo.route(b.from, b.to) : { km: 0, mins: 0 }; const id = uid();
         DB.tx(db => { if (!r) { r = { id: uid(), role: 'rider', name: nm, phone, pass: String(100000 + Math.floor(Math.random() * 900000)), status: 'active', wallet: 0, walletOn: true, points: 0, rating: 5, createdAt: now(), addedBy: App.me().name }; db.users.push(r); }
           const rider = db.users.find(u => u.id === r.id);
-          db.trips.unshift({ id, riderId: rider.id, captainId: null, ownerTab: App.tab, from: { ...b.from }, to: b.to ? { ...b.to } : null, status: 'searching', pay: 'cash', est: { ...calcFare({ km: rt.km, from: b.from, rider }), km: rt.km, mins: rt.mins }, fare: null, createdAt: now(), declined: [], chat: [], bookedBy: App.me().name });
+          db.trips.unshift({ id, riderId: rider.id, captainId: null, ownerTab: App.tab, from: { ...b.from }, to: b.to ? { ...b.to } : null, status: 'searching', pay: 'cash', est: { ...calcFare({ km: rt.km, mins: rt.mins, from: b.from, rider }), km: rt.km, mins: rt.mins }, fare: null, createdAt: now(), declined: [], chat: [], bookedBy: App.me().name });
           notify(db, rider.id, 'تم حجز رحلة لك', `حجزت الإدارة رحلة من ${b.from.name}. رح يوصلك إشعار لما يقبل كابتن.`);
           audit(db, 'حجز رحلة لراكب', `${rider.name} • ${b.from.name}`); });
         this.st.bk = null; toast('تم إنشاء الطلب، جاري البحث عن كابتن', 'ok'); this.openTrip(id, 'live'); };

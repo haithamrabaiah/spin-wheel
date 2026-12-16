@@ -60,7 +60,7 @@ const Rider = {
   confirmPanel(me) {
     const st = this.st, r = st.route;
     if (!r) return `<div class="ph center"><div class="spin"></div><p class="mute">جاري حساب المسار…</p></div>`;
-    const promo = promoFor(st.promo || autoPromo(me), me), f = calcFare({ km: r.km, from: st.from, promo, rider: me });
+    const promo = promoFor(st.promo || autoPromo(me), me), f = calcFare({ km: r.km, mins: r.mins, from: st.from, promo, rider: me });
     return `<div class="ph"><div class="row gap"><button class="icbtn" data-a="where" aria-label="تعديل">${ic('chevR', 22)}</button><h3>تأكيد الرحلة</h3></div>
     <div class="card route"><div class="rp"><i class="dot lime"></i><div><small class="mute">الانطلاق</small><b>${esc(st.from.name)}</b></div></div><div class="rp"><i class="ico">${ic('pin', 18)}</i><div><small class="mute">الوجهة</small><b>${esc(st.to.name)}</b></div></div></div>
     <div class="tri"><div class="card st">${ic('route', 20)}<small>المسافة</small><b class="num">${r.km.toFixed(1)} كم</b></div><div class="card st">${ic('clock', 20)}<small>المدة</small><b class="num">${r.mins} دقيقة</b></div><button class="card st" data-a="openWallet">${ic('wallet', 20)}<small>المحفظة</small><b>${f.wallet > 0 ? '-' + n3(f.wallet) : 'مغلقة'}</b></button></div>
@@ -239,7 +239,7 @@ const Rider = {
     if (this.active()) return;
     const promo = promoFor(st.promo || autoPromo(me), me); if (promo?.err) return toast(promo.err, 'bad');
     const r = to ? st.route : null, km = r ? r.km : 0, mins = r ? r.mins : 0;
-    const est = { ...calcFare({ km, from: st.from, promo, rider: me }), km, mins };
+    const est = { ...calcFare({ km, mins, from: st.from, promo, rider: me }), km, mins };
     DB.tx(db => db.trips.unshift({ id: uid(), riderId: me.id, captainId: null, ownerTab: App.tab, from: { ...st.from }, to: to ? { name: to.name, lat: to.lat, lng: to.lng } : null, status: 'searching', pay: st.pay, promoId: promo?.id || null, est, prefs: [...st.prefs], fare: null, pin: String(1000 + Math.floor(Math.random() * 9000)), createdAt: now(), declined: [], chat: [] }));
     st.stage = 'home'; st.prefs = []; this.render(true);
   },
@@ -297,7 +297,7 @@ function dangerGroup() {
   return `<div class="menu mtop"><button data-a="logout" class="red-t">${ic('logout', 20)}<span>تسجيل الخروج</span></button><button data-a="deleteAcc" class="red-t">${ic('userX', 20)}<span>حذف الحساب</span></button></div>`;
 }
 const FAQ = {
-  rider: [['كيف بحسبوا الأجرة؟', () => `أول ${S().includedKm ?? 3} كم بـ ${JOD(S().includedFare ?? 1)}، وكل كيلومتر بعدها بـ ${JOD(S().extraPerKm ?? 1 / 3)}.`], ['شو المحفظة؟', () => `على كل رحلة بينخصم ${JOD(S().walletPerTrip ?? .25)} من محفظتك ومن الأجرة، والباقي بتدفعه نقداً. بتقدر تطفيها من صفحة المحفظة.`], ['في رسوم إذا لغيت الرحلة؟', () => 'لا، إلغاء الرحلة من الراكب بدون أي رسوم.'], ['كيف بكسب نقاط؟', () => 'مع كل رحلة بتكسب نقاط، وبتقدر تستبدلها برصيد أو تلعب فيها دولاب الحظ.'], ['نسيت غرض بالسيارة، شو بعمل؟', () => 'تواصل معنا من «تواصل مع الدعم» أو على واتساب واذكر وقت الرحلة.']],
+  rider: [['كيف بحسبوا الأجرة؟', () => `فتحة العداد ${JOD(S().startFare ?? FARE0.startFare)}، وكل كيلومتر ${JOD(S().kmFare ?? FARE0.kmFare)}، وكل دقيقة ${JOD(S().minuteFare ?? FARE0.minuteFare)}، وأقل أجرة ${JOD(S().minimumFare ?? FARE0.minimumFare)}.`], ['شو المحفظة؟', () => `على كل رحلة بينخصم ${JOD(S().walletPerTrip ?? .25)} من محفظتك ومن الأجرة، والباقي بتدفعه نقداً. بتقدر تطفيها من صفحة المحفظة.`], ['في رسوم إذا لغيت الرحلة؟', () => 'لا، إلغاء الرحلة من الراكب بدون أي رسوم.'], ['كيف بكسب نقاط؟', () => 'مع كل رحلة بتكسب نقاط، وبتقدر تستبدلها برصيد أو تلعب فيها دولاب الحظ.'], ['نسيت غرض بالسيارة، شو بعمل؟', () => 'تواصل معنا من «تواصل مع الدعم» أو على واتساب واذكر وقت الرحلة.']],
   captain: [['كيف بتوصلني الطلبات؟', () => 'اضغط «اضغط لتصبح نشطاً»، والطلبات القريبة ضمن نطاق التوزيع اللي اخترته بتوصلك مع رنة.'], ['كيف بغير نطاق التوزيع؟', () => 'من خانة النطاق على الخريطة بالشاشة الرئيسية، من 1 لـ 10 كم.'], ['كيف بشحن المحفظة؟', () => 'من صفحة المحفظة اضغط «طلب شحن» وابعث رقم الحوالة، والإدارة بتضيف الرصيد.'], ['ليش ما بتوصلني طلبات؟', () => `تأكد إنك نشط، وإن الموقع شغال، وإن رصيدك فوق ${JOD(S().minCaptainBalance)}.`]],
 };
 const sharedSettings = {

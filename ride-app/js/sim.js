@@ -44,14 +44,14 @@ const Sim = {
   },
   // تفصيل الأجرة بنفس معادلة التطبيق (الراكب مفعّل محفظته)
   result(km, mins, from, done = null) {
-    const f = calcFare({ km, from, rider: { walletOn: true, wallet: 99 } }), comm = r2(f.total * (S().commission ?? 0.07));
+    const f = calcFare({ km, mins, from, rider: { walletOn: true, wallet: 99 } }), comm = r2(f.total * (S().commission ?? 0.07));
     const row = (n, v, cls = '') => `<div class="fr ${cls}"><span>${n}</span><b class="num">${v}</b></div>`;
     return `<div class="card fare simres">${done != null ? `<div class="pill ok">المشوار وصل ✓</div>` : ''}
       ${row('المسافة على الشارع', `${r2(km).toFixed(2)} كم`)}${row('الوقت التقريبي', `${mins} دقيقة`)}
       ${row('أجرة المشوار', JOD(f.total), 'tot')}
       ${row('من محفظة الراكب (للكابتن)', JOD(f.wallet))}${row('الكابتن بيجمع نقداً', JOD(f.cash))}
       ${row(`عمولة BOB CAR (${Math.round((S().commission ?? 0.07) * 100)}%) • للإدارة بس`, JOD(comm))}${row('صافي الكابتن', JOD(r2(f.total - comm)))}
-      <small class="mute">أول ${S().includedKm} كم بـ ${JOD(S().includedFare)}، وبعدها ${JOD(S().extraPerKm)} لكل كم. بتتغير من «إعدادات الأجرة».</small></div>`;
+      <small class="mute">فتحة العداد ${JOD(S().startFare ?? FARE0.startFare)} + ${JOD(S().kmFare ?? FARE0.kmFare)} لكل كم + ${JOD(S().minuteFare ?? FARE0.minuteFare)} لكل دقيقة، وأقل أجرة ${JOD(S().minimumFare ?? FARE0.minimumFare)}. بتتغير من «إعدادات الأجرة».</small></div>`;
   },
   player() {
     const s = this.st, sp = [1, 5, 10, 30];

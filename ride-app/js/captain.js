@@ -88,7 +88,7 @@ const Captain = {
     if (t && ACTIVE.includes(t.status)) {
       const a = $('#lv'), k = $('#lvk'); const tgt = t.status === 'ongoing' ? t.to : t.from;
       if (a) a.textContent = tgt ? `${roadKm(me.loc, tgt).toFixed(1)} كم` : `${(t.kmDone || 0).toFixed(2)} كم`;
-      if (k) k.textContent = t.status === 'ongoing' && !t.to ? `العداد: ${JOD(calcFare({ km: t.kmDone || 0, from: t.from }).total)}` : `${t.est?.km ? t.est.km.toFixed(1) + ' كم مشوار' : 'بدون وجهة'}`;
+      if (k) k.textContent = t.status === 'ongoing' && !t.to ? `العداد: ${JOD(calcFare({ km: t.kmDone || 0, mins: t.startAt ? (now() - t.startAt) / 60000 : 0, from: t.from }).total)}` : `${t.est?.km ? t.est.km.toFixed(1) + ' كم مشوار' : 'بدون وجهة'}`;
     }
   },
   drawMap(t, o, me) {

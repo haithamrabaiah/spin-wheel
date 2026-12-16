@@ -191,17 +191,17 @@ const Admin = {
     const s = S();
     this.after = () => {
       $('#ff').onsubmit = e => { e.preventDefault();
-        const ks = ['includedFare', 'includedKm', 'extraPerKm', 'walletPerTrip', 'signupWallet', 'referPts', 'referJod', 'commission', 'radiusKm', 'captainCancelFee', 'topupLimit', 'maxWallet', 'minCaptainBalance']; const v = {};
+        const ks = ['startFare', 'kmFare', 'minuteFare', 'minimumFare', 'walletPerTrip', 'signupWallet', 'referPts', 'referJod', 'commission', 'radiusKm', 'captainCancelFee', 'topupLimit', 'maxWallet', 'minCaptainBalance']; const v = {};
         for (const k of ks) { const x = parseNum($('#f_' + k).value); if (isNaN(x) || x < -100) return toast('تحقق من القيم المدخلة', 'bad'); v[k] = x; }
         if (v.commission < 0 || v.commission > 1) return toast('العمولة كسر بين 0 و 1 (مثال 0.07)', 'bad');
-        if (v.includedKm < 0 || v.extraPerKm < 0 || v.includedFare < 0) return toast('قيم التسعيرة لازم تكون موجبة', 'bad');
+        if (v.startFare < 0 || v.kmFare < 0 || v.minuteFare < 0 || v.minimumFare < 0) return toast('قيم التسعيرة لازم تكون موجبة', 'bad');
         const wa = $('#f_whatsapp').value.replace(/\D/g, ''); if (wa.length < 9) return toast('رقم الواتساب غير صحيح', 'bad'); v.whatsapp = wa; v.appLink = $('#f_appLink').value.trim(); v.serviceName = $('#f_serviceName').value.trim() || 'ستاندرد'; v.routeUrl = $('#f_routeUrl').value.trim() || 'https://router.project-osrm.org';
         DB.tx(db => Object.assign(db.settings, v)); toast('تم حفظ الإعدادات', 'ok'); this.render(true); };
       $('#mk').onsubmit = e => { e.preventDefault(); DB.tx(db => { db.settings.mapsKey = $('#f_mapsKey').value.trim(); }); toast('تم الحفظ، جاري إعادة التحميل…', 'ok'); setTimeout(() => location.reload(), 800); };
     };
-    const ex = [3, 4, 6, 10].map(k => `${k} كم = <b class="num lime-t">${JOD(tripFare(k))}</b>`).join(' • ');
+    const ex = [[1.5, 6], [2.5, 6], [5, 11], [5.5, 17]].map(([k, m]) => `${k} كم و${m} د = <b class="num lime-t">${JOD(tripFare(k, s, m))}</b>`).join(' • ');
     return `<form id="ff" class="card form">${fld('اسم الخدمة', 'f_serviceName', s.serviceName, '', 'text')}
-      <b class="lime-t">التسعيرة</b>${fld('أجرة أول مسافة (المسافة الأساسية)', 'f_includedFare', s.includedFare ?? 1, 'JOD')}${fld('المسافة الأساسية', 'f_includedKm', s.includedKm ?? 3, 'KM')}${fld('أجرة كل كيلومتر إضافي (تقبل كسر مثل 1/3)', 'f_extraPerKm', +(s.extraPerKm ?? 1 / 3).toFixed(6), 'JOD', 'text')}
+      <b class="lime-t">التسعيرة</b>${fld('فتحة العداد', 'f_startFare', s.startFare ?? FARE0.startFare, 'JOD')}${fld('سعر كل كيلومتر', 'f_kmFare', s.kmFare ?? FARE0.kmFare, 'JOD')}${fld('سعر كل دقيقة', 'f_minuteFare', s.minuteFare ?? FARE0.minuteFare, 'JOD')}${fld('أقل أجرة للرحلة', 'f_minimumFare', s.minimumFare ?? FARE0.minimumFare, 'JOD')}
       <p class="mute sm">${ex}</p>
       <b class="lime-t">المحفظة</b>${fld('رصيد الراكب عند التسجيل', 'f_signupWallet', s.signupWallet ?? 10, 'JOD')}${fld('الخصم من المحفظة لكل رحلة (يروح للكابتن)', 'f_walletPerTrip', s.walletPerTrip ?? .25, 'JOD')}
       <b class="lime-t">الدعوة والتواصل</b>${fld('رقم واتساب الدعم', 'f_whatsapp', s.whatsapp || '0795613710', '', 'text')}${fld('نقاط الدعوة (للراكب ولصاحبه بعد أول رحلة)', 'f_referPts', s.referPts ?? 200, 'نقطة')}${fld('مكافأة الكابتن لما يدعو كابتن وينقبل', 'f_referJod', s.referJod ?? 1, 'JOD')}${fld('رابط تنزيل التطبيق (بيطلع برسالة الدعوة)', 'f_appLink', s.appLink || '', '', 'text')}
@@ -414,7 +414,7 @@ const Admin = {
       const r = riders[Math.floor(Math.random() * riders.length)], a = PLACES[Math.floor(Math.random() * 10)]; let b = PLACES[Math.floor(Math.random() * 13)]; if (a === b) b = PLACES[13];
       const from = { ...jitter(a, .2), name: a.name }, to = k === 'trip' ? { name: b.name, lat: b.lat, lng: b.lng } : null;
       const rt = to ? await Geo.route(from, to) : { km: 0, mins: 0 };
-      DB.tx(db => db.trips.unshift({ id: uid(), riderId: r.id, captainId: null, ownerTab: App.tab, from, to, status: 'searching', pay: 'cash', est: { ...calcFare({ km: rt.km, from, rider: r }), km: rt.km, mins: rt.mins }, pin: String(1000 + Math.floor(Math.random() * 9000)), createdAt: now(), declined: [], chat: [], rated: true, seen: true }));
+      DB.tx(db => db.trips.unshift({ id: uid(), riderId: r.id, captainId: null, ownerTab: App.tab, from, to, status: 'searching', pay: 'cash', est: { ...calcFare({ km: rt.km, mins: rt.mins, from, rider: r }), km: rt.km, mins: rt.mins }, pin: String(1000 + Math.floor(Math.random() * 9000)), createdAt: now(), declined: [], chat: [], rated: true, seen: true }));
       toast(`تم إنشاء طلب من ${r.name}`, 'ok'); return this.show('live');
     }
     if (k === 'botsOn' || k === 'botsOff') { DB.tx(db => { db.settings.demoCaptains = k === 'botsOn'; }); DB.tx(db => db.users.filter(u => u.bot && u.status === 'active').forEach(u => { const on = k === 'botsOn'; if (u.online !== on) { u.online = on; u.sessions = u.sessions || []; if (on) u.sessions.push({ start: now(), end: null }); else { const s = u.sessions[u.sessions.length - 1]; if (s && !s.end) s.end = now(); } } })); toast('تم', 'ok'); return this.render(true); }

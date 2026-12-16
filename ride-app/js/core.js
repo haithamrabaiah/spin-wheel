@@ -170,16 +170,17 @@ function promoFor(code, rider) {
   return p;
 }
 /* ===== التسعيرة الموحدة (مصدر واحد لكل التطبيق) =====
-   أول 3 كم = 1.00 د.أ، وبعدها كل كم إضافي = ثلث دينار، والكسور تُحسب نسبياً.
-   كل القيم من إعدادات الإدارة: includedKm, includedFare, extraPerKm */
+   فتحة العداد + سعر كل كم + سعر كل دقيقة، وأقل أجرة 0.75 د.أ.
+   كل القيم من إعدادات الإدارة: startFare, kmFare, minuteFare, minimumFare */
 const parseNum = v => { const m = String(v).trim().match(/^(\d+(?:\.\d+)?)\s*\/\s*(\d+(?:\.\d+)?)$/); return m ? +m[1] / +m[2] : parseFloat(v); };
-function tripFare(km, s = S()) {
-  const inc = s.includedKm ?? 3, incFare = s.includedFare ?? 1, per = s.extraPerKm ?? 1 / 3;
-  const d = Math.max(0, +km || 0); // المسافة الفعلية بدون تقريب
-  return r2(d <= inc ? incFare : incFare + (d - inc) * per);
+const FARE0 = { startFare: 0.10, kmFare: 0.20, minuteFare: 0.04, minimumFare: 0.75 };
+function tripFare(km, s = S(), mins = 0) {
+  const g = k => s[k] ?? FARE0[k];
+  const d = Math.max(0, +km || 0), m = Math.max(0, +mins || 0); // المسافة والوقت الفعليين بدون تقريب
+  return r2(Math.max(g('minimumFare'), g('startFare') + d * g('kmFare') + m * g('minuteFare')));
 }
-function calcFare({ km = 0, from, promo, rider }) {
-  const s = S(), fare = tripFare(km, s);
+function calcFare({ km = 0, mins = 0, from, promo, rider }) {
+  const s = S(), fare = tripFare(km, s, mins);
   const z = zoneAt(from), surge = z ? r2(fare * (z.mult - 1)) : 0;
   const gross = r2(fare + surge);
   let discount = 0, code = null;
@@ -190,15 +191,15 @@ function calcFare({ km = 0, from, promo, rider }) {
   // جزء المحفظة: 0.25 من محفظة الراكب (إذا مفعّلة وفيها رصيد) بينخصم من المطلوب نقداً ويروح للكابتن
   const per = s.walletPerTrip ?? 0.25;
   const wallet = rider && rider.walletOn !== false && (rider.wallet || 0) >= per ? r2(Math.min(per, total)) : 0;
-  return { v: 2, km: r3(km), fare, surge, zone: z ? z.name : null, discount, promo: code, wallet, cash: r2(total - wallet), cancelFee: 0, total };
+  return { v: 3, km: r3(km), mins: Math.round(+mins || 0), fare, surge, zone: z ? z.name : null, discount, promo: code, wallet, cash: r2(total - wallet), cancelFee: 0, total };
 }
 const cashOf = f => f ? (f.cash ?? f.total ?? 0) : 0; // اللي بيدفعه الراكب نقداً
 /* عرض تفاصيل الأجرة: role = rider | captain | admin (العمولة للإدارة فقط) */
 function fareRows(f, cancelled, role = 'admin', trip = null) {
   if (!f) return '';
   const rows = [];
-  if (f.v === 2) {
-    rows.push([`أجرة الرحلة${f.km ? ` (${(+f.km).toFixed(2)} كم)` : ''}`, JOD(f.fare)]);
+  if (f.v >= 2) {
+    rows.push([`أجرة الرحلة${f.km ? ` (${(+f.km).toFixed(2)} كم${f.v >= 3 && f.mins ? ` · ${f.mins} د` : ''})` : ''}`, JOD(f.fare)]);
     if (f.surge > 0) rows.push([`رسوم الازدحام (${esc(f.zone || '')})`, '+' + JOD(f.surge)]);
     if (f.discount > 0) rows.push([`الخصم${f.promo ? ` (${esc(f.promo)})` : ''}`, '-' + JOD(f.discount), 'lime']);
     if (f.wallet > 0) rows.push([role === 'captain' ? 'من محفظة الراكب (لمحفظتك)' : 'من محفظة BOB CAR', '-' + JOD(f.wallet), 'lime']);
@@ -208,7 +209,7 @@ function fareRows(f, cancelled, role = 'admin', trip = null) {
     if (f.discount > 0) rows.push(['الخصم', '-' + JOD(f.discount), 'lime']);
   }
   if (cancelled || f.cancelFee > 0) rows.push(['رسوم الإلغاء', JOD(f.cancelFee || 0)]);
-  let tot = cancelled ? [`الإجمالي`, JOD(f.total)] : f.v === 2 ? [role === 'captain' ? 'اجمع من الراكب نقداً' : 'المطلوب نقداً', JOD(f.cash)] : ['الإجمالي', JOD(f.total)];
+  let tot = cancelled ? [`الإجمالي`, JOD(f.total)] : f.v >= 2 ? [role === 'captain' ? 'اجمع من الراكب نقداً' : 'المطلوب نقداً', JOD(f.cash)] : ['الإجمالي', JOD(f.total)];
   let extra = '';
   if (role === 'admin' && trip && trip.commission != null) extra = `<div class="fr"><span>عمولة BOB CAR (${Math.round((trip.commissionRate ?? 0.07) * 100)}%)</span><b class="num">${JOD(trip.commission)}</b></div><div class="fr"><span>مستحقات الكابتن</span><b class="num">${JOD(trip.captainNet)}</b></div>`;
   return `<div class="card fare"><div class="mute sm">تفاصيل الأجرة</div>${rows.map(r => `<div class="fr ${r[2] || ''}"><span>${r[0]}</span><b class="num">${r[1]}</b></div>`).join('')}<div class="fr tot"><span>${tot[0]}</span><b class="num">${tot[1]}</b></div>${extra}</div>`;
