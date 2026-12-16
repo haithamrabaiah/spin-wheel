@@ -65,7 +65,7 @@ window.Net = Net;
   if (!Maps.google) Maps.osm = !!window.L && (DB.data.settings.mapProvider || 'auto') !== 'draw';
   if (Maps.mode === 'osm') await GStyle.load();
   App.route();
-  window.addEventListener('storage', e => { if (e.key !== DB.key) return; DB.reload(); const u = App.me(); if (App.uid && (!u || u.status !== 'active')) { toast('تم تسجيل خروجك', 'bad'); return App.logout(); } App.mod && App.mod.refresh && App.mod.refresh(); Notify.check(); });
+  window.addEventListener('storage', e => { if (e.key !== DB.key) return; DB._rv = null; DB.reload(); const u = App.me(); if (App.uid && (!u || u.status !== 'active')) { toast('تم تسجيل خروجك', 'bad'); return App.logout(); } App.mod && App.mod.refresh && App.mod.refresh(); Notify.check(); });
   Net.start();
   setInterval(() => { try { Engine.tick(); App.mod && App.mod.tick && App.mod.tick(); Notify.check(); } catch (err) { console.error(err); } }, 500);
 })();

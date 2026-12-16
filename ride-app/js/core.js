@@ -77,8 +77,9 @@ const ic = (n, s = 20, sw = 1.8) => `<svg class="i" width="${s}" height="${s}" v
 /* ---------- المخزن (localStorage مشترك بين التبويبات) ---------- */
 const memStore = {};
 const LS = {
-  get(k) { try { return localStorage.getItem(k); } catch (e) { return memStore[k] ?? null; } },
-  set(k, v) { try { localStorage.setItem(k, v); } catch (e) { memStore[k] = v; } },
+  // لو الذاكرة امتلأت بنكمّل من نسخة بالذاكرة، وما منرجع لنسخة قديمة
+  get(k) { if (k in memStore) return memStore[k]; try { return localStorage.getItem(k); } catch (e) { return null; } },
+  set(k, v) { try { localStorage.setItem(k, v); delete memStore[k]; } catch (e) { memStore[k] = v; } },
   del(k) { try { localStorage.removeItem(k); } catch (e) { delete memStore[k]; } },
 };
 const SS = {
@@ -103,8 +104,10 @@ const DB = {
     (d.zones || []).forEach(z => { z.active = false; });
     return true;
   },
-  reload() { try { const d = JSON.parse(LS.get(this.key)); if (d && d.users) this.data = d; } catch (e) { } },
-  save() { this.data.rev = (this.data.rev || 0) + 1; LS.set(this.key, JSON.stringify(this.data)); },
+  // ما منعيد قراءة كل البيانات إلا إذا تغيّرت فعلاً (رقم نسخة صغير) — عشان التطبيق ما يثقل مع كثرة الرحلات
+  _rv: null,
+  reload() { const rv = LS.get(this.key + '.rev'); if (rv != null && rv === this._rv && this.data) return; try { const d = JSON.parse(LS.get(this.key)); if (d && d.users) { this.data = d; this._rv = rv; } } catch (e) { } },
+  save() { this.data.rev = (this.data.rev || 0) + 1; LS.set(this.key, JSON.stringify(this.data)); const rv = Date.now().toString(36) + '.' + this.data.rev + '.' + Math.random().toString(36).slice(2, 6); LS.set(this.key + '.rev', rv); this._rv = rv; },
   tx(fn) { this.reload(); const r = fn(this.data); this.save(); return r; },
   reset() { LS.del(this.key); this.load(); },
 };
