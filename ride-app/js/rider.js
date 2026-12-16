@@ -67,7 +67,7 @@ const Rider = {
     ${promo?.err ? `<div class="alert bad">${esc(promo.err)}</div>` : ''}
     ${fareRows(f, false, 'rider')}
     ${Extras.prefsPick(st.prefs)}
-    <p class="mute sm">السعر تقديري حسب المسافة، والمبلغ النهائي حسب المسافة الفعلية.${f.wallet > 0 ? ` بينخصم ${JOD(f.wallet)} من محفظتك.` : ''}</p>
+    <p class="mute sm">السعر تقديري حسب المسافة والوقت، والمبلغ النهائي حسب المسافة والوقت الفعليين.${f.wallet > 0 ? ` بينخصم ${JOD(f.wallet)} من محفظتك.` : ''}</p>
     <button class="btn lime big" data-a="request"><span>اطلب ${esc(S().serviceName)}</span><b class="num">${JOD(f.cash)}</b></button>
     <button class="lnk center-b" data-a="saveRoute">⭐ احفظه كمشوار ثابت</button></div>`;
   },

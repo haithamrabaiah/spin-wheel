@@ -106,7 +106,7 @@ const Geo = {
         const base = (S().routeUrl || 'https://router.project-osrm.org').replace(/\/$/, '');
         const j = await Geo.polite('route', () => Geo.get(`${base}/route/v1/driving/${a.lng.toFixed(6)},${a.lat.toFixed(6)};${b.lng.toFixed(6)},${b.lat.toFixed(6)}?overview=full&geometries=geojson`));
         const rt = j.routes && j.routes[0];
-        if (rt) r = { path: rt.geometry.coordinates.map(c => ({ lat: c[1], lng: c[0] })), km: rt.distance / 1000, mins: Math.max(1, Math.round(rt.duration / 60)) };
+        if (rt) r = { path: rt.geometry.coordinates.map(c => ({ lat: c[1], lng: c[0] })), km: rt.distance / 1000, mins: Math.max(etaMin(rt.distance / 1000), Math.round(rt.duration / 60)) /* وقت المدينة الحقيقي أبطأ من تقدير الخادم */ };
       } catch (e) { console.warn('OSRM:', e.message); }
     }
     if (!r) { const path = [a, { lat: a.lat, lng: b.lng }, b]; const km = pathKm(path); r = { path, km, mins: etaMin(km) }; }

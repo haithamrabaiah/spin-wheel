@@ -150,7 +150,7 @@ const PLACES = [
 ];
 const hav = (a, b) => { const R = 6371, t = x => x * Math.PI / 180; const dLa = t(b.lat - a.lat), dLo = t(b.lng - a.lng); const h = Math.sin(dLa / 2) ** 2 + Math.cos(t(a.lat)) * Math.cos(t(b.lat)) * Math.sin(dLo / 2) ** 2; return 2 * R * Math.asin(Math.sqrt(h)); };
 const roadKm = (a, b) => hav(a, b) * 1.3;
-const etaMin = km => Math.max(1, Math.round(km / 28 * 60));
+const etaMin = km => Math.max(1, Math.round(km / 22 * 60));
 const bearing = (a, b) => { const t = x => x * Math.PI / 180; const y = Math.sin(t(b.lng - a.lng)) * Math.cos(t(b.lat)); const x = Math.cos(t(a.lat)) * Math.sin(t(b.lat)) - Math.sin(t(a.lat)) * Math.cos(t(b.lat)) * Math.cos(t(b.lng - a.lng)); return (Math.atan2(y, x) * 180 / Math.PI + 360) % 360; };
 const jitter = (p, km) => { const a = Math.random() * Math.PI * 2, d = Math.sqrt(Math.random()) * km; return { lat: p.lat + Math.cos(a) * d / 110.5, lng: p.lng + Math.sin(a) * d / (111.3 * Math.cos(p.lat * Math.PI / 180)) }; };
 const pathKm = p => p.reduce((s, q, i) => i ? s + hav(p[i - 1], q) : 0, 0);
@@ -170,10 +170,10 @@ function promoFor(code, rider) {
   return p;
 }
 /* ===== التسعيرة الموحدة (مصدر واحد لكل التطبيق) =====
-   فتحة العداد + سعر كل كم + سعر كل دقيقة، وأقل أجرة 0.75 د.أ.
+   فتحة العداد + سعر كل كم + سعر كل دقيقة، وأقل أجرة 1 د.أ.
    كل القيم من إعدادات الإدارة: startFare, kmFare, minuteFare, minimumFare */
 const parseNum = v => { const m = String(v).trim().match(/^(\d+(?:\.\d+)?)\s*\/\s*(\d+(?:\.\d+)?)$/); return m ? +m[1] / +m[2] : parseFloat(v); };
-const FARE0 = { startFare: 0.10, kmFare: 0.20, minuteFare: 0.04, minimumFare: 0.75 };
+const FARE0 = { startFare: 0.10, kmFare: 0.20, minuteFare: 0.04, minimumFare: 1 };
 function tripFare(km, s = S(), mins = 0) {
   const g = k => s[k] ?? FARE0[k];
   const d = Math.max(0, +km || 0), m = Math.max(0, +mins || 0); // المسافة والوقت الفعليين بدون تقريب
