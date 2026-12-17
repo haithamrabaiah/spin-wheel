@@ -1,0 +1,37 @@
+name: BOB CAR Firestore rules
+
+# بيحط قواعد الحماية (firebase/firestore.rules) على Firebase لحاله مع كل رفع.
+# بيحتاج سر بإعدادات GitHub اسمه FIREBASE_SERVICE_ACCOUNT (مفتاح حساب الخدمة من Firebase).
+on:
+  push:
+    branches: [claude/clever-edison-utp3e8]
+    paths: ['firebase/firestore.rules', '.github/workflows/firestore-rules.yml']
+  workflow_dispatch:
+
+concurrency:
+  group: firestore-rules
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    name: Deploy Firestore rules
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - name: Deploy rules to bobcar-83f04
+        env:
+          SA: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
+        run: |
+          if [ -z "$SA" ]; then
+            echo "::error::السر FIREBASE_SERVICE_ACCOUNT مش موجود بإعدادات GitHub (Settings > Secrets and variables > Actions)."
+            exit 1
+          fi
+          printf '%s' "$SA" > "$RUNNER_TEMP/sa.json"
+          export GOOGLE_APPLICATION_CREDENTIALS="$RUNNER_TEMP/sa.json"
+          cd firebase
+          printf '{"firestore":{"rules":"firestore.rules"}}' > firebase.json
+          npx -y firebase-tools@13.29.1 deploy --only firestore:rules --project bobcar-83f04 --non-interactive
+          rm -f "$RUNNER_TEMP/sa.json"
