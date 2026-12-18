@@ -1,11 +1,11 @@
 /* ===== لوحة الإدارة ===== */
 const PAGES = [
   ['stats', 'activity', 'الإحصائيات'], ['live', 'radio', 'الرحلات الجارية'], ['book', 'phone', 'حجز رحلة لراكب'], ['trips', 'car', 'جميع الرحلات'], ['captains', 'userCheck', 'إدارة الكباتن'], ['adduser', 'plus', 'تسجيل كابتن أو راكب'], ['riders', 'users', 'إدارة الركاب'],
-  ['approvals', 'checkCircle', 'الموافقات'], ['fares', 'dollar', 'إعدادات الأجرة'], ['commissions', 'trend', 'العمولات والإيرادات'], ['daily', 'activity', 'التقرير اليومي'], ['loyalty', 'gift', 'نقاط الولاء'], ['zones', 'pin', 'مناطق الازدحام'], ['promos', 'ticket', 'أكواد الخصم'],
+  ['approvals', 'checkCircle', 'الموافقات'], ['fares', 'dollar', 'إعدادات الأجرة'], ['commissions', 'trend', 'العمولات والإيرادات'], ['daily', 'activity', 'التقرير اليومي'], ['capreport', 'userCheck', 'تقرير الكباتن'], ['loyalty', 'gift', 'نقاط الولاء'], ['zones', 'pin', 'مناطق الازدحام'], ['promos', 'ticket', 'أكواد الخصم'],
   ['sendcode', 'send', 'إرسال كود'], ['addbal', 'search', 'إضافة رصيد'], ['topups', 'wallet', 'شحن المحفظة'], ['bans', 'ban', 'حظر كابتن'], ['notifs', 'bell', 'الإشعارات'], ['autonotifs', 'clock', 'الإشعارات التلقائية'], ['wheel', 'gift', 'إدارة دولاب الحظ'],
   ['test', 'flask', 'تجربة المشوار'], ['resets', 'key', 'استعادة كلمة المرور'], ['inbox', 'inbox', 'البريد الوارد'], ['roles', 'shield', 'الرتب والصلاحيات'], ['audit', 'history', 'سجل العمليات'],
 ];
-const LIVE_PAGES = ['stats', 'daily', 'live', 'tripv', 'audit', 'captains', 'trips', 'approvals', 'topups', 'resets', 'inbox'];
+const LIVE_PAGES = ['stats', 'daily', 'capreport', 'live', 'tripv', 'audit', 'captains', 'trips', 'approvals', 'topups', 'resets', 'inbox'];
 const fld = (label, id, val, unit = '', type = 'number', step = 'any') => `<label for="${id}">${label}</label><div class="inp unit">${unit ? `<span class="u">${unit}</span>` : ''}<input id="${id}" type="${type}" step="${step}" value="${esc(val ?? '')}" dir="ltr"></div>`;
 const cntBadge = n => n ? `<i class="cnt">${n}</i>` : '';
 
@@ -239,6 +239,29 @@ const Admin = {
     <div class="tbl daily"><table><thead><tr><th>اليوم</th><th>الرحلات</th><th>السائقون</th><th>إجمالي الأجرة</th><th>العمولة</th></tr></thead><tbody>${rows.map(([k, b]) => `<tr><td><b>${day(k)}</b></td><td class="num">${b.n}</td><td class="num">${b.caps.size}</td><td class="num">${n3(b.fare)}</td><td class="num lime-t">${n3(b.comm)}</td></tr>`).join('') || '<tr><td colspan="5" class="mute center">لا توجد رحلات مكتملة بهالفترة</td></tr>'}</tbody></table></div>
     <p class="mute sm">المبالغ بالدينار (د.أ.). بيحسب الرحلات المكتملة بس، حسب يوم انتهاء الرحلة. العمولة بتظهر للإدارة فقط.</p>`;
   },
+  p_capreport() {
+    const st = this.st, range = st.dRange || '30', from = range === 'all' ? 0 : startOfDay() - (+range - 1) * DAY, sel = st.capSel;
+    const comm = t => t.commission ?? r2(t.fare.total * (t.commissionRate ?? S().commission)), net = t => t.captainNet ?? r2(t.fare.total - comm(t));
+    const done = DB.data.trips.filter(t => t.status === 'completed' && t.captainId && (t.endAt || t.createdAt) >= from), dk = t => { const d = new Date(t.endAt || t.createdAt); d.setHours(0, 0, 0, 0); return d.getTime(); };
+    const agg = list => list.reduce((a, t) => { a.n++; a.fare += t.fare.total; a.comm += comm(t); a.net += net(t); a.wallet += t.fare.wallet || 0; a.km += +(t.km || 0); a.days.add(dk(t)); return a; }, { n: 0, fare: 0, comm: 0, net: 0, wallet: 0, km: 0, days: new Set() });
+    const seg = `<div class="seg">${[['7', 'آخر 7 أيام'], ['30', 'آخر 30 يوم'], ['90', 'آخر 90 يوم'], ['all', 'الكل']].map(([k, n]) => `<button data-drange="${k}" class="${range === k ? 'on' : ''}">${n}</button>`).join('')}</div>`;
+    const day = k => new Date(+k).toLocaleDateString('ar-JO-u-nu-latn', { weekday: 'long', day: 'numeric', month: 'long', ...(new Date(+k).getFullYear() !== new Date().getFullYear() && { year: 'numeric' }) });
+    if (sel) {
+      const c = U(sel), mine = done.filter(t => t.captainId === sel), tot = agg(mine), byDay = {}; mine.forEach(t => (byDay[dk(t)] = byDay[dk(t)] || []).push(t));
+      return `<button class="chip" data-capsel="">${ic('chevR', 16)} كل الكباتن</button>${seg}
+      <div class="card capc"><div class="row gap"><div class="av">${esc((c?.name || '-')[0])}</div><div><b>${esc(c?.name || '-')}</b><div class="num mute sm">${esc(c?.phone || '')}</div></div></div></div>
+      <div class="grid2"><div class="card st"><small>عدد الرحلات</small><b class="num">${tot.n}</b></div><div class="card st"><small>أيام الشغل</small><b class="num">${tot.days.size}</b></div><div class="card st"><small>إجمالي الأجرة</small><b class="num">${n3(tot.fare)}</b></div><div class="card st"><small>العمولة</small><b class="num lime-t">${n3(tot.comm)}</b></div><div class="card st"><small>مستحق الكابتن</small><b class="num">${n3(tot.net)}</b></div><div class="card st"><small>المسافة</small><b class="num">${tot.km.toFixed(1)} كم</b></div></div>
+      <div class="tbl daily"><table><thead><tr><th>اليوم</th><th>الرحلات</th><th>إجمالي الأجرة</th><th>العمولة</th><th>المستحق</th></tr></thead><tbody>${Object.entries(byDay).sort((a, b) => b[0] - a[0]).map(([k, l]) => { const a = agg(l); return `<tr><td><b>${day(k)}</b></td><td class="num">${a.n}</td><td class="num">${n3(a.fare)}</td><td class="num lime-t">${n3(a.comm)}</td><td class="num">${n3(a.net)}</td></tr>`; }).join('') || '<tr><td colspan="5" class="mute center">لا توجد رحلات مكتملة بهالفترة</td></tr>'}</tbody></table></div>
+      <p class="mute sm">المبالغ بالدينار (د.أ.). العمولة بتظهر للإدارة فقط.</p>`;
+    }
+    const by = {}; done.forEach(t => (by[t.captainId] = by[t.captainId] || []).push(t));
+    const q = (st.capQ || '').trim(), rows = Object.entries(by).map(([id, l]) => [id, agg(l)]).filter(([id]) => !q || (U(id)?.name || '').includes(q) || (U(id)?.phone || '').includes(q)).sort((a, b) => b[1].fare - a[1].fare), tot = agg(done);
+    this.after = () => { const i = $('#capq'); if (i) i.oninput = () => { st.capQ = i.value; const p = i.selectionStart; this.render(true); const j = $('#capq'); j.focus(); j.setSelectionRange(p, p); }; };
+    return `${seg}<div class="grid2"><div class="card st"><small>الكباتن اللي اشتغلوا</small><b class="num">${Object.keys(by).length}</b></div><div class="card st"><small>عدد الرحلات</small><b class="num">${tot.n}</b></div><div class="card st"><small>إجمالي الأجرة</small><b class="num">${n3(tot.fare)}</b></div><div class="card st"><small>العمولة</small><b class="num lime-t">${n3(tot.comm)}</b></div></div>
+    <div class="inp"><input id="capq" placeholder="ابحث باسم الكابتن أو رقمه" value="${esc(q)}"></div>
+    <div class="tbl daily ops"><table><thead><tr><th>الكابتن</th><th>الرحلات</th><th class="hm">أيام الشغل</th><th>إجمالي الأجرة</th><th>العمولة</th><th>المستحق</th></tr></thead><tbody>${rows.map(([id, a]) => `<tr data-capsel="${id}"><td><b>${esc(U(id)?.name || '-')}</b><div class="num mute sm">${esc(U(id)?.phone || '')}</div></td><td class="num">${a.n}</td><td class="num hm">${a.days.size}</td><td class="num">${n3(a.fare)}</td><td class="num lime-t">${n3(a.comm)}</td><td class="num">${n3(a.net)}</td></tr>`).join('') || '<tr><td colspan="6" class="mute center">لا توجد رحلات مكتملة بهالفترة</td></tr>'}</tbody></table></div>
+    <p class="mute sm">اضغط على أي كابتن لتشوف تقريره يوم بيوم. المبالغ بالدينار (د.أ.)، والعمولة بتظهر للإدارة فقط.</p>`;
+  },
   p_autonotifs() {
     const a = AUTO_N();
     this.after = () => { $('#anf').onsubmit = e => { e.preventDefault();
@@ -392,6 +415,7 @@ const Admin = {
       DB.tx(db => { const i = db.wheel.prizes.findIndex(p => p.id === id); if (i < 0) return; const p = db.wheel.prizes[i]; if (a === 'del') db.wheel.prizes.splice(i, 1); else p.active = !p.active; db.wheel.audit.unshift({ at: now(), act: a === 'del' ? 'delete-prize' : 'toggle-prize', name: p.name, by: App.me().name }); }); return this.render(true); }
     if ((b = g('[data-wd]'))) { DB.tx(db => { const x = db.wheel.spins.find(y => y.id === b.dataset.wd); if (x) { x.status = 'delivered'; x.deliveredAt = now(); x.note = 'تم تسليم الجائزة'; notify(db, x.userId, 'تم تسليم جائزتك', x.prizeName); db.wheel.audit.unshift({ at: now(), act: 'deliver', name: x.prizeName, userId: x.userId, by: App.me().name }); } }); toast('تم تسجيل التسليم', 'ok'); return this.render(true); }
     if ((b = g('[data-crange]'))) { st.cRange = b.dataset.crange; return this.render(true); }
+    if ((b = g('[data-capsel]'))) { st.capSel = b.dataset.capsel || null; return this.render(true); }
     if ((b = g('[data-drange]'))) { st.dRange = b.dataset.drange; return this.render(true); }
     if ((b = g('[data-chart]'))) { st.chart = b.dataset.chart; return this.render(true); }
     if ((b = g('[data-range]')) && !b.dataset.logf) { st.range = b.dataset.range; return this.render(true); }
