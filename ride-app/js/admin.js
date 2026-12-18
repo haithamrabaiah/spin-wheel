@@ -1,11 +1,11 @@
 /* ===== لوحة الإدارة ===== */
 const PAGES = [
   ['stats', 'activity', 'الإحصائيات'], ['live', 'radio', 'الرحلات الجارية'], ['book', 'phone', 'حجز رحلة لراكب'], ['trips', 'car', 'جميع الرحلات'], ['captains', 'userCheck', 'إدارة الكباتن'], ['adduser', 'plus', 'تسجيل كابتن أو راكب'], ['riders', 'users', 'إدارة الركاب'],
-  ['approvals', 'checkCircle', 'الموافقات'], ['fares', 'dollar', 'إعدادات الأجرة'], ['commissions', 'trend', 'العمولات والإيرادات'], ['loyalty', 'gift', 'نقاط الولاء'], ['zones', 'pin', 'مناطق الازدحام'], ['promos', 'ticket', 'أكواد الخصم'],
+  ['approvals', 'checkCircle', 'الموافقات'], ['fares', 'dollar', 'إعدادات الأجرة'], ['commissions', 'trend', 'العمولات والإيرادات'], ['daily', 'activity', 'التقرير اليومي'], ['loyalty', 'gift', 'نقاط الولاء'], ['zones', 'pin', 'مناطق الازدحام'], ['promos', 'ticket', 'أكواد الخصم'],
   ['sendcode', 'send', 'إرسال كود'], ['addbal', 'search', 'إضافة رصيد'], ['topups', 'wallet', 'شحن المحفظة'], ['bans', 'ban', 'حظر كابتن'], ['notifs', 'bell', 'الإشعارات'], ['autonotifs', 'clock', 'الإشعارات التلقائية'], ['wheel', 'gift', 'إدارة دولاب الحظ'],
   ['test', 'flask', 'تجربة المشوار'], ['resets', 'key', 'استعادة كلمة المرور'], ['inbox', 'inbox', 'البريد الوارد'], ['roles', 'shield', 'الرتب والصلاحيات'], ['audit', 'history', 'سجل العمليات'],
 ];
-const LIVE_PAGES = ['stats', 'live', 'tripv', 'audit', 'captains', 'trips', 'approvals', 'topups', 'resets', 'inbox'];
+const LIVE_PAGES = ['stats', 'daily', 'live', 'tripv', 'audit', 'captains', 'trips', 'approvals', 'topups', 'resets', 'inbox'];
 const fld = (label, id, val, unit = '', type = 'number', step = 'any') => `<label for="${id}">${label}</label><div class="inp unit">${unit ? `<span class="u">${unit}</span>` : ''}<input id="${id}" type="${type}" step="${step}" value="${esc(val ?? '')}" dir="ltr"></div>`;
 const cntBadge = n => n ? `<i class="cnt">${n}</i>` : '';
 
@@ -228,6 +228,17 @@ const Admin = {
     <h3>حسب الكابتن</h3><div class="tbl"><table><thead><tr><th>الكابتن</th><th>رحلات</th><th>الأجور</th><th>العمولة</th><th>المستحق</th></tr></thead><tbody>${Object.entries(byCap).sort((a, b) => b[1].comm - a[1].comm).map(([id, b]) => `<tr><td>${esc(U(id)?.name || '-')}</td><td class="num">${b.n}</td><td class="num">${n3(b.fare)}</td><td class="num lime-t">${n3(b.comm)}</td><td class="num">${n3(b.net)}</td></tr>`).join('') || '<tr><td colspan="5" class="mute center">لا توجد رحلات</td></tr>'}</tbody></table></div>
     <h3>آخر الرحلات</h3>${done.slice(0, 30).map(t => `<button class="card trow" data-trip="${t.id}"><div class="row between"><b>${esc(U(t.captainId)?.name || '-')}</b><span class="num mute sm">${ago(t.endAt || t.createdAt)}</span></div><div class="row between sm"><span>الأجرة <b class="num">${n3(t.fare.total)}</b> • ${(+(t.km || 0)).toFixed(2)} كم</span><span>العمولة <b class="num lime-t">${n3(comm(t))}</b> • المستحق <b class="num">${n3(net(t))}</b></span></div></button>`).join('')}`;
   },
+  p_daily() {
+    const st = this.st, range = st.dRange || '30', from = range === 'all' ? 0 : startOfDay() - (+range - 1) * DAY;
+    const comm = t => t.commission ?? r2(t.fare.total * (t.commissionRate ?? S().commission));
+    const days = {}; DB.data.trips.filter(t => t.status === 'completed' && (t.endAt || t.createdAt) >= from).forEach(t => { const d = new Date(t.endAt || t.createdAt); d.setHours(0, 0, 0, 0); const k = d.getTime(); const b = days[k] = days[k] || { n: 0, caps: new Set(), fare: 0, comm: 0 }; b.n++; if (t.captainId) b.caps.add(t.captainId); b.fare += t.fare.total; b.comm += comm(t); });
+    const rows = Object.entries(days).sort((a, b) => b[0] - a[0]), tot = rows.reduce((a, [, b]) => ({ n: a.n + b.n, fare: a.fare + b.fare, comm: a.comm + b.comm }), { n: 0, fare: 0, comm: 0 });
+    const allCaps = new Set(rows.flatMap(([, b]) => [...b.caps])).size, day = k => new Date(+k).toLocaleDateString('ar-JO-u-nu-latn', { weekday: 'long', day: 'numeric', month: 'long', ...(new Date(+k).getFullYear() !== new Date().getFullYear() && { year: 'numeric' }) });
+    return `<div class="seg">${[['7', 'آخر 7 أيام'], ['30', 'آخر 30 يوم'], ['90', 'آخر 90 يوم'], ['all', 'الكل']].map(([k, n]) => `<button data-drange="${k}" class="${range === k ? 'on' : ''}">${n}</button>`).join('')}</div>
+    <div class="grid2"><div class="card st"><small>عدد الرحلات</small><b class="num">${tot.n}</b></div><div class="card st"><small>الكباتن اللي اشتغلوا</small><b class="num">${allCaps}</b></div><div class="card st"><small>إجمالي الأجرة</small><b class="num">${n3(tot.fare)}</b></div><div class="card st"><small>العمولة</small><b class="num lime-t">${n3(tot.comm)}</b></div></div>
+    <div class="tbl daily"><table><thead><tr><th>اليوم</th><th>الرحلات</th><th>السائقون</th><th>إجمالي الأجرة</th><th>العمولة</th></tr></thead><tbody>${rows.map(([k, b]) => `<tr><td><b>${day(k)}</b></td><td class="num">${b.n}</td><td class="num">${b.caps.size}</td><td class="num">${n3(b.fare)}</td><td class="num lime-t">${n3(b.comm)}</td></tr>`).join('') || '<tr><td colspan="5" class="mute center">لا توجد رحلات مكتملة بهالفترة</td></tr>'}</tbody></table></div>
+    <p class="mute sm">المبالغ بالدينار (د.أ.). بيحسب الرحلات المكتملة بس، حسب يوم انتهاء الرحلة. العمولة بتظهر للإدارة فقط.</p>`;
+  },
   p_autonotifs() {
     const a = AUTO_N();
     this.after = () => { $('#anf').onsubmit = e => { e.preventDefault();
@@ -381,6 +392,7 @@ const Admin = {
       DB.tx(db => { const i = db.wheel.prizes.findIndex(p => p.id === id); if (i < 0) return; const p = db.wheel.prizes[i]; if (a === 'del') db.wheel.prizes.splice(i, 1); else p.active = !p.active; db.wheel.audit.unshift({ at: now(), act: a === 'del' ? 'delete-prize' : 'toggle-prize', name: p.name, by: App.me().name }); }); return this.render(true); }
     if ((b = g('[data-wd]'))) { DB.tx(db => { const x = db.wheel.spins.find(y => y.id === b.dataset.wd); if (x) { x.status = 'delivered'; x.deliveredAt = now(); x.note = 'تم تسليم الجائزة'; notify(db, x.userId, 'تم تسليم جائزتك', x.prizeName); db.wheel.audit.unshift({ at: now(), act: 'deliver', name: x.prizeName, userId: x.userId, by: App.me().name }); } }); toast('تم تسجيل التسليم', 'ok'); return this.render(true); }
     if ((b = g('[data-crange]'))) { st.cRange = b.dataset.crange; return this.render(true); }
+    if ((b = g('[data-drange]'))) { st.dRange = b.dataset.drange; return this.render(true); }
     if ((b = g('[data-chart]'))) { st.chart = b.dataset.chart; return this.render(true); }
     if ((b = g('[data-range]')) && !b.dataset.logf) { st.range = b.dataset.range; return this.render(true); }
     if ((b = g('[data-trf]'))) { st.trF = b.dataset.trf; st.trP = 0; return this.render(true); }
