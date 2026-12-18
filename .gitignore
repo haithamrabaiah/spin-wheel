@@ -1,0 +1,21 @@
+# ملفات المفاتيح والأسرار: ممنوع ترتفع على GitHub
+.env
+.env.*
+!.env.example
+**/.env
+**/.env.*
+!**/.env.example
+*.pem
+*.key
+*.p12
+*.keystore
+*.jks
+*service-account*.json
+*-firebase-adminsdk-*.json
+google-services.json
+GoogleService-Info.plist
+
+# ملفات مؤقتة
+node_modules/
+__pycache__/
+.DS_Store
