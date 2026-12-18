@@ -327,7 +327,8 @@ function inviteSheet(me) {
 /* مكافأة الدعوة: مرة وحدة لكل مدعو */
 function payReferral(db, invitee) {
   if (!invitee || !invitee.refBy || invitee.refPaid) return;
-  const inv = db.users.find(u => u.id === invitee.refBy); invitee.refPaid = now();
+  const inv = db.users.find(u => u.id === invitee.refBy); if (!inv) return; // صاحب الكود مش واصل لسا: بنصرفها بالرحلة الجاية
+  invitee.refPaid = now();
   const s = db.settings, pts = s.referPts ?? 200, jod = s.referJod ?? 1;
   if (inv && inv.status === 'active') {
     inv.lastRef = invitee.id; // السيرفر بيتأكد إنه المكافأة لدعوة حقيقية ومرة وحدة

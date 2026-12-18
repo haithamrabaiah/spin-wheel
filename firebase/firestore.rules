@@ -16,6 +16,10 @@ service cloud.firestore {
     function num(m, k) { return m.get(k, 0) is number ? m.get(k, 0) : 0; }
     function changed() { return request.resource.data.diff(resource.data).affectedKeys(); }
     // هل المستخدم (بالرقم التعريفي تبعه بالتطبيق) هو نفسه اللي داخل هسا؟
+    // مين أنا؟ (رقمي ودوري بالتطبيق) من جدول uids اللي بينعمل أول ما أدخل
+    function meDoc() { return /databases/$(database)/documents/uids/$(request.auth.uid); }
+    function myId() { return signedIn() && exists(meDoc()) ? get(meDoc()).data.userId : '-'; }
+    function isCap() { return signedIn() && exists(meDoc()) && get(meDoc()).data.role == 'captain'; }
     function owns(id) {
       return id is string && signedIn()
         && get(/databases/$(database)/documents/users/$(id)).data.get('authUid', '') == request.auth.uid;
@@ -26,6 +30,25 @@ service cloud.firestore {
       allow get: if true;
       allow list: if false;
       allow create: if isAdmin() || (signedIn() && request.resource.data.uid == request.auth.uid);
+      allow update, delete: if isAdmin();
+    }
+    // ربط حساب الدخول برقم المستخدم ودوره: كل واحد بينشئ تبعه بس، ومطابق لحسابه الحقيقي
+    match /uids/{uid} {
+      allow get: if isAdmin() || (signedIn() && request.auth.uid == uid);
+      allow list: if isAdmin();
+      allow create: if signedIn() && request.auth.uid == uid
+        && request.resource.data.keys().hasOnly(['userId', 'role'])
+        && request.resource.data.userId is string
+        && get(/databases/$(database)/documents/users/$(request.resource.data.userId)).data.get('authUid', '') == uid
+        && get(/databases/$(database)/documents/users/$(request.resource.data.userId)).data.get('role', '') == request.resource.data.role;
+      allow update, delete: if isAdmin();
+    }
+    // أكواد الدعوة: بتنقرأ بالكود بس (بدون قائمة)، وكل واحد بيسجّل كوده هو
+    match /refs/{code} {
+      allow get: if signedIn();
+      allow list: if false;
+      allow create: if signedIn() && request.resource.data.keys().hasOnly(['userId', 'uid'])
+        && request.resource.data.uid == request.auth.uid && owns(request.resource.data.userId);
       allow update, delete: if isAdmin();
     }
     match /admins/{uid} {
@@ -89,8 +112,14 @@ service cloud.firestore {
     function rateOk() { return changed().hasOnly(['rating']) && request.resource.data.rating is number && request.resource.data.rating >= 1 && request.resource.data.rating <= 5; }
     function selfMine() { return signedIn() && resource.data.get('authUid', '') == request.auth.uid; }
 
+    // الخصوصية: الراكب ما بيشوف بيانات باقي الركاب. الكباتن الفعّالين بيبينوا للكل (عشان الطلب والخريطة).
+    // الكابتن بيقدر يجيب بيانات راكب معيّن بس (لما يكون معه طلب أو رحلة)، بدون ما يشوف قائمة الركاب.
     match /users/{id} {
-      allow read: if signedIn();
+      allow get: if isAdmin() || selfMine() || (signedIn() && resource.data.get('role', '') == 'captain') || isCap();
+      allow list: if isAdmin() || (signedIn() && (
+        (resource.data.get('role', '') == 'captain' && resource.data.get('status', '') == 'active')
+        || resource.data.get('authUid', '') == request.auth.uid
+        || resource.data.get('refByUid', '') == request.auth.uid));
       allow create: if noPass() && (isAdmin() || (signedIn()
         && request.resource.data.authUid == request.auth.uid && request.resource.data.id == id
         && num(request.resource.data, 'wallet') <= setv('signupWallet', 10) && num(request.resource.data, 'points') == 0
@@ -117,8 +146,10 @@ service cloud.firestore {
         && request.resource.data.total is number && request.resource.data.total >= 0
         && request.resource.data.commission is number && request.resource.data.commission >= request.resource.data.total * setv('commission', 0.07) - 0.011;
     }
+    // الرحلات: كل واحد بيشوف رحلاته بس. الكابتن كمان بيشوف الطلبات اللي لسا بتستنى كابتن.
     match /trips/{id} {
-      allow read: if signedIn();
+      allow read: if isAdmin() || (isCap() && resource.data.get('status', '') == 'searching')
+        || resource.data.get('riderId', '') == myId() || resource.data.get('captainId', '') == myId();
       allow create: if noPass() && (isAdmin() || (owns(request.resource.data.get('riderId', null))
         && request.resource.data.get('status', '') == 'searching' && !request.resource.data.keys().hasAny(MONEYT())));
       allow update: if noPass() && (isAdmin() || (

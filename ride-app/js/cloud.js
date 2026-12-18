@@ -89,7 +89,7 @@ const Cloud = (() => {
       const changes = snap.docChanges().map(ch => ({ type: ch.type, id: ch.doc.id, data: ch.doc.data() }));
       if (changes.length) applyDocs(col, changes, lid);
       if (first) { first = false; onFirst && onFirst(); }
-      if (changes.length) { checkMe(); refreshUI(); }
+      if (changes.length) { checkMe(); if (col === 'trips') fetchRiders(); refreshUI(); }
     }, err => { console.warn('cloud listen', col, err.code); if (first) { first = false; onFirst && onFirst(); } });
     C.subs.push(off);
   }
@@ -103,18 +103,19 @@ const Cloud = (() => {
   /* ---------- بدء المزامنة بعد تسجيل الدخول ---------- */
   async function start() {
     stop(); C.synced = false;
-    await waitAll([cb => listen(fs.collection('users'), 'users', cb), cb => listenMeta('settings', cb), cb => listenMeta('wheel', cb)], 9000);
+    const U0 = fs.collection('users'), uidNow = C.user.uid;
+    // الخصوصية: الإدارة بتجيب كل الحسابات. غيرها: حسابه، والكباتن الفعّالين، واللي سجّلوا بكود دعوته.
+    const base = APP === 'admin' ? [cb => listen(U0, 'users', cb)]
+      : [cb => listen(U0.where('authUid', '==', uidNow), 'users', cb), cb => listen(U0.where('role', '==', 'captain').where('status', '==', 'active'), 'users', cb), cb => listen(U0.where('refByUid', '==', uidNow), 'users', cb)];
+    await waitAll([...base, cb => listenMeta('settings', cb), cb => listenMeta('wheel', cb)], 9000);
     const me = meUser(); if (!me) { C.synced = true; return; }
+    await ensureIds(me);
     const cols = [];
     if (me.role === 'admin') COLS.filter(c => c !== 'users').forEach(c => cols.push(cb => listen(fs.collection(c), c, cb)));
     else {
       const id = me.id;
       cols.push(cb => listen(fs.collection('trips').where(me.role === 'captain' ? 'captainId' : 'riderId', '==', id), 'trips', cb));
       if (me.role === 'captain') cols.push(cb => listen(fs.collection('trips').where('status', '==', 'searching'), 'trips', cb));
-      if (me.role === 'captain') { // للخريطة الحرارية: مكان ووقت طلبات اليوم بس، ما بتنحفظ مع الرحلات
-        Heat.ext = [];
-        C.subs.push(fs.collection('trips').where('createdAt', '>=', Heat.today()).onSnapshot(s => { Heat.ext = s.docs.map(x => { const v = x.data(); return { from: decV(v.from), createdAt: v.createdAt }; }); refreshUI(); }, err => console.warn('cloud heat', err.code)));
-      }
       ['tx', 'inbox', 'topups'].forEach(c => cols.push(cb => listen(fs.collection(c).where('userId', '==', id), c, cb)));
       cols.push(cb => listen(fs.collection('notifs').where('target', 'in', ['all', id, me.role === 'captain' ? 'captains' : 'riders']), 'notifs', cb));
       ['promos', 'zones', 'bans'].forEach(c => cols.push(cb => listen(fs.collection(c), c, cb)));
@@ -122,12 +123,33 @@ const Cloud = (() => {
     await waitAll(cols, 9000);
     C.synced = true; schedule();
   }
-  function stop() { C.subs.forEach(f => { try { f(); } catch (e) { } }); C.subs = []; C.hold = {};  if (window.Heat) Heat.ext = null; }
+  /* رقمي ودوري للسيرفر (عشان قواعد الخصوصية)، وكود دعوتي بجدول لحاله */
+  async function ensureIds(me) {
+    if (me.role === 'admin') return;
+    const uid = C.user.uid;
+    try { const r = fs.collection('uids').doc(uid); if (!(await r.get()).exists) await r.set({ userId: me.id, role: me.role }); } catch (e) { console.warn('cloud uids', e.code); }
+    try { const code = typeof refCodeOf === 'function' ? (me.refCode || refCodeOf(me)) : null; if (code) { const r = fs.collection('refs').doc(code); if (!(await r.get()).exists) await r.set({ userId: me.id, uid }); } } catch (e) { console.warn('cloud refs', e.code); }
+  }
+  /* الكابتن بيجيب بيانات الراكب تبع الطلب أو الرحلة بس (مش كل الركاب) */
+  const fetched = new Set();
+  function fetchRiders() {
+    const me = meUser(); if (!me || me.role !== 'captain') return;
+    const need = [...new Set([...DB.data.trips.map(t => t.riderId), ...DB.data.users.filter(u => u.role === 'rider' && u.refBy && !u.refPaid).map(u => u.refBy)].filter(x => x && !fetched.has(x) && !DB.data.users.some(u => u.id === x)))];
+    need.forEach(id => { // متابعة مباشرة لهالراكب بس، عشان أرقامه (النقاط والمحفظة) تضل محدّثة
+      fetched.add(id); const lid = ++C.lid;
+      C.subs.push(fs.collection('users').doc(id).onSnapshot(s => { applyDocs('users', [{ type: s.exists ? 'modified' : 'removed', id: s.id, data: s.exists ? s.data() : null }], lid); fetchRiders(); refreshUI(); }, e => { fetched.delete(id); console.warn('cloud rider', e.code); }));
+    });
+  }
+  /* كود دعوة: بنجيب صاحبه من جدول الأكواد */
+  async function refOwner(code) { try { const s = await fs.collection('refs').doc(String(code || '').trim().toUpperCase()).get(); return s.exists ? s.data() : null; } catch (e) { return null; } }
+  function stop() { C.subs.forEach(f => { try { f(); } catch (e) { } }); C.subs = []; C.hold = {}; fetched.clear();  if (window.Heat) Heat.ext = null; }
 
   /* ---------- لو الإدارة غيّرت كلمة المرور أو أوقفت الحساب ---------- */
   function checkMe() {
     if (!C.user || !App.uid) return;
     const u = DB.data.users.find(x => x.id === App.uid);
+    // حسابي اختفى من عندي (الإدارة غيّرت كلمة المرور فتغيّر حساب الدخول، أو انحذف): لازم يدخل من جديد
+    if (!u && C.synced && APP !== 'admin') { toast('تم تغيير كلمة المرور، سجّل الدخول من جديد', 'bad'); App.logout(); return; }
     if (u && u.authUid && u.authUid !== C.user.uid) { toast('تم تغيير كلمة المرور، سجّل الدخول من جديد', 'bad'); App.logout(); }
   }
 
@@ -287,7 +309,8 @@ const Cloud = (() => {
         await start(); me = meUser();
       }
       if (!me) { await this.signOut(); return { err: 'bad' }; }
-      if (me.refCodeUsed && !me.refBy) { const inv = typeof findRef === 'function' && findRef(me.refCodeUsed); DB.tx(db => { const x = db.users.find(u => u.id === me.id); if (x) { if (inv && inv.id !== x.id) x.refBy = inv.id; delete x.refCodeUsed; } }); }
+      if (me.refCodeUsed && !me.refBy) { const inv = await refOwner(me.refCodeUsed); DB.tx(db => { const x = db.users.find(u => u.id === me.id); if (x) { if (inv && inv.userId !== x.id) { x.refBy = inv.userId; x.refByUid = inv.uid; } delete x.refCodeUsed; } }); }
+      else if (me.refBy && !me.refByUid && !me.refPaid && typeof refCodeOf === 'function') { const inv = await refOwner(refCodeOf({ id: me.refBy })); if (inv && inv.userId === me.refBy) DB.tx(db => { const x = db.users.find(u => u.id === me.id); if (x) x.refByUid = inv.uid; }); }
       return { user: me };
     },
     async boot() {
