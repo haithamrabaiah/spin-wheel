@@ -4,7 +4,7 @@
    COLOUR black ground, graphite cards, lime var(--lime) lead, green ok, red cancel, blue/pink KPI accents
    TYPE IBM Plex Sans Arabic for everything + IBM Plex Mono for numbers and units
    LAYOUT phone-first: full-bleed map with bottom sheet + floating tab bar; admin: drawer + cards */
-:root{color-scheme:light;--bg:#FFFFFF;--s1:#F5F5F1;--s2:#ECECE6;--s3:#E0E0D8;--line:#E1E1D9;--ink:#222022;--mute:#6B696B;--lime:#222022;--limeD:rgba(232,251,84,.38);--limeI:#E8FB54;--hl:#E8FB54;--green:#14975c;--greenD:rgba(46,204,143,.13);--red:#d93a3a;--redD:rgba(255,90,90,.12);--amber:#c77d00;--blue:#2f6fd6;--pink:#d6337a;--r:22px;--f:'IBM Plex Sans Arabic',system-ui,sans-serif;--m:'IBM Plex Mono',ui-monospace,monospace}
+:root{color-scheme:light;--bg:#FFFFFF;--s1:#F5F5F1;--s2:#ECECE6;--s3:#E0E0D8;--line:#E1E1D9;--ink:#222022;--mute:#6B696B;--lime:#222022;--limeD:#E8FB54;--limeI:#E8FB54;--hl:#E8FB54;--green:#14975c;--greenD:rgba(46,204,143,.13);--red:#d93a3a;--redD:rgba(255,90,90,.12);--amber:#c77d00;--blue:#2f6fd6;--pink:#d6337a;--r:22px;--f:'IBM Plex Sans Arabic',system-ui,sans-serif;--m:'IBM Plex Mono',ui-monospace,monospace}
 *{box-sizing:border-box;min-width:0;-webkit-tap-highlight-color:transparent}
 html,body{height:100%;margin:0}
 body{background:var(--bg);color:var(--ink);font:16px/1.5 var(--f);overflow:hidden}
@@ -36,7 +36,7 @@ hr{border:0;border-top:1px solid var(--line);margin:12px -16px}
 .btn.ghost{background:var(--s2);color:var(--ink)}
 .btn.ghost.red,.btn.red{color:var(--red)}
 .btn.red{background:var(--redD)}
-.btn.outline{border:1.5px solid rgba(34,32,34,.45);background:var(--limeD);color:var(--lime)}
+.btn.outline{border:1.5px solid #222022;background:var(--limeD);color:var(--lime)}
 .btn.big{justify-content:space-between;min-height:58px}
 .btn.sm{min-height:42px;font-size:15px;border-radius:14px;width:auto}
 .lnk{color:var(--mute);font-size:14px;display:inline-flex;align-items:center;gap:6px}
