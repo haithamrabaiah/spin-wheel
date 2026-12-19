@@ -1,10 +1,10 @@
 <?xml version='1.0' encoding='utf-8'?>
 <resources>
-    <string name="app_name">BOB CAR</string>
-    <string name="title_activity_main">BOB CAR</string>
-    <string name="package_name">com.bobcar.rider</string>
-    <string name="custom_url_scheme">com.bobcar.rider</string>
+    <string name="app_name">Q CAR</string>
+    <string name="title_activity_main">Q CAR</string>
+    <string name="package_name">com.qcar.rider</string>
+    <string name="custom_url_scheme">com.qcar.rider</string>
     <string name="capacitor_background_geolocation_notification_channel_name">الاتصال بالخلفية</string>
     <string name="capacitor_background_geolocation_notification_icon">drawable/ic_stat_q</string>
-    <string name="capacitor_background_geolocation_notification_color">#0C5235</string>
+    <string name="capacitor_background_geolocation_notification_color">#222022</string>
 </resources>

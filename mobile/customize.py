@@ -1,30 +1,29 @@
-"""تخصيص مشاريع Android و iOS لتطبيقي BOB CAR (الراكب والكابتن):
+"""تخصيص مشاريع Android و iOS لتطبيقي Q CAR (الراكب والكابتن):
 الأيقونات، شاشة البداية، أصوات الإشعارات (رنّة الكابتن)، الاسم، والصلاحيات.
 التشغيل: python3 customize.py   (بعد npx cap add android/ios)"""
 import os, re, json, wave, glob
 import numpy as np
 from PIL import Image, ImageDraw, ImageFont
-import brand  # شعار BOB CAR الرسمي
+import brand  # شعار Q CAR الرسمي
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 FONT = '/usr/share/fonts/opentype/inter/Inter-ExtraBold.otf'
 LIME, BLACK, WHITE = (228, 255, 26), (0, 0, 0), (255, 255, 255)
 APPS = {
-    'rider':   {'name': 'BOB CAR',       'bg': brand.IVORY, 'fg': brand.CHARCOAL, 'label': ''},
-    'captain': {'name': 'BOB CAR كابتن', 'bg': brand.CHARCOAL, 'fg': brand.IVORY, 'label': ''},
+    'rider':   {'name': 'Q CAR',       'bg': brand.LIME, 'fg': brand.CHARCOAL, 'label': ''},
+    'captain': {'name': 'Q CAR كابتن', 'bg': brand.CHARCOAL, 'fg': brand.LIME, 'label': ''},
 }
 
 def font(sz): return ImageFont.truetype(FONT, int(sz))
 
 def q_icon(size, bg, fg, label='', scale=1.0, transparent=False, round_=False):
-    """أيقونة من شعار BOB CAR الرسمي (brand.py)."""
+    """أيقونة من شعار Q CAR الرسمي (brand.py)."""
     return brand.compose(size, bg, fg, scale=scale, transparent=transparent, round_=round_)
 
 def splash(w, h, cfg):
-    im = Image.new('RGB', (w, h), brand.IVORY); s = int(min(w, h) * .34)
-    ic = brand.compose(s, cfg['bg'], cfg['fg']).convert('RGB')
-    m = Image.new('L', (s, s), 0); ImageDraw.Draw(m).rounded_rectangle([0, 0, s - 1, s - 1], radius=int(s * .22), fill=255)
-    im.paste(ic, ((w - s) // 2, (h - s) // 2), m); return im
+    # شاشة البداية: خلفية كاملة بلون التطبيق والشعار بالنص (زي صورة الشعار الأصلية)
+    s = int(min(w, h) * .42); im = Image.new('RGB', (w, h), cfg['bg'])
+    im.paste(brand.compose(s, cfg['bg'], cfg['fg']).convert('RGB'), ((w - s) // 2, (h - s) // 2)); return im
 
 def stat_icon(size):  # أيقونة الإشعار الصغيرة: علامة الشعار بيضاء على شفاف
     return brand.compose(size, (0, 0, 0), (255, 255, 255), scale=1.0, transparent=True, short=True)
@@ -74,7 +73,7 @@ public class MainActivity extends BridgeActivity {
         getWindow().clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
     }
 
-    // لما يطلع المستخدم من التطبيق: شعار BOB CAR يغطي الشاشة (هو اللي بيبين بقائمة التطبيقات المفتوحة)
+    // لما يطلع المستخدم من التطبيق: شعار Q CAR يغطي الشاشة (هو اللي بيبين بقائمة التطبيقات المفتوحة)
     @Override
     public void onPause() {
         super.onPause();
@@ -135,7 +134,7 @@ import android.view.WindowManager;
 import android.widget.FrameLayout;
 import android.widget.ImageView;
 
-/** أيقونة BOB CAR العائمة فوق الشاشة الرئيسية: دائرة بحلقة خضرا ونقطة حالة (متصل). كبسة بترجعك للتطبيق، وبتقدر تسحبها. */
+/** أيقونة Q CAR العائمة فوق الشاشة الرئيسية: دائرة بحلقة خضرا ونقطة حالة (متصل). كبسة بترجعك للتطبيق، وبتقدر تسحبها. */
 public final class Bubble {
     private static View view;
     private static View dot;
@@ -187,9 +186,9 @@ public final class Bubble {
         int ring = (int) (3 * d), inner = size - (int) (6 * d);
         iv.setImageResource(R.mipmap.ic_launcher_round);
         iv.setScaleType(ImageView.ScaleType.FIT_CENTER);
-        iv.setBackground(circle(Color.WHITE, Color.parseColor("#0C5235"), ring));
+        iv.setBackground(circle(Color.WHITE, Color.parseColor("#222022"), ring));
         iv.setPadding(ring, ring, ring, ring);
-        iv.setContentDescription("BOB CAR");
+        iv.setContentDescription("Q CAR");
         FrameLayout.LayoutParams ip = new FrameLayout.LayoutParams(inner, inner, Gravity.CENTER);
         box.addView(iv, ip);
         dot = new View(c);
@@ -340,7 +339,7 @@ public class BubblePlugin extends Plugin {
 """
 
 IOS_COVER = """
-    // لما يطلع المستخدم من التطبيق: شعار BOB CAR يغطي الشاشة (هو اللي بيبين بقائمة التطبيقات المفتوحة)
+    // لما يطلع المستخدم من التطبيق: شعار Q CAR يغطي الشاشة (هو اللي بيبين بقائمة التطبيقات المفتوحة)
     func sceneWillResignActive(_ scene: UIScene) {
         guard let w = window, w.viewWithTag(9911) == nil else { return }
         let cover = UIImageView(frame: w.bounds)
@@ -399,11 +398,11 @@ for app, cfg in APPS.items():
 <resources>
     <string name="app_name">{cfg['name']}</string>
     <string name="title_activity_main">{cfg['name']}</string>
-    <string name="package_name">com.bobcar.{app}</string>
-    <string name="custom_url_scheme">com.bobcar.{app}</string>
+    <string name="package_name">com.qcar.{app}</string>
+    <string name="custom_url_scheme">com.qcar.{app}</string>
     <string name="capacitor_background_geolocation_notification_channel_name">الاتصال بالخلفية</string>
     <string name="capacitor_background_geolocation_notification_icon">drawable/ic_stat_q</string>
-    <string name="capacitor_background_geolocation_notification_color">#0C5235</string>
+    <string name="capacitor_background_geolocation_notification_color">#222022</string>
 </resources>
 '''
         write(f'{res}/values/strings.xml', strings)
@@ -447,11 +446,11 @@ for app, cfg in APPS.items():
         open(pl, 'w').write(s)
 
     # ===================== العلامة المائية والأيقونة العائمة =====================
-    jdir = os.path.join(root, f'android/app/src/main/java/com/bobcar/{app}')
+    jdir = os.path.join(root, f'android/app/src/main/java/com/qcar/{app}')
     if os.path.isdir(jdir):
-        write(f'{jdir}/MainActivity.java', MAIN_ACTIVITY.replace('PKG', f'com.bobcar.{app}'))
-        write(f'{jdir}/Bubble.java', BUBBLE.replace('PKG', f'com.bobcar.{app}'))
-        write(f'{jdir}/BubblePlugin.java', BUBBLE_PLUGIN.replace('PKG', f'com.bobcar.{app}'))
+        write(f'{jdir}/MainActivity.java', MAIN_ACTIVITY.replace('PKG', f'com.qcar.{app}'))
+        write(f'{jdir}/Bubble.java', BUBBLE.replace('PKG', f'com.qcar.{app}'))
+        write(f'{jdir}/BubblePlugin.java', BUBBLE_PLUGIN.replace('PKG', f'com.qcar.{app}'))
         man = os.path.join(root, 'android/app/src/main/AndroidManifest.xml'); s2 = open(man).read()
         line = '    <uses-permission android:name="android.permission.SYSTEM_ALERT_WINDOW" />'
         if line not in s2: s2 = s2.replace('    <uses-permission android:name="android.permission.INTERNET" />', '    <uses-permission android:name="android.permission.INTERNET" />\n' + line)

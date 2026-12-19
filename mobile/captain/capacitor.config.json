@@ -1,6 +1,6 @@
 {
-  "appId": "com.bobcar.captain",
-  "appName": "BOB CAR كابتن",
+  "appId": "com.qcar.captain",
+  "appName": "Q CAR كابتن",
   "webDir": "www",
   "backgroundColor": "#000000",
   "android": {
@@ -15,7 +15,7 @@
   "plugins": {
     "LocalNotifications": {
       "smallIcon": "ic_stat_q",
-      "iconColor": "#E4FF1A",
+      "iconColor": "#222022",
       "sound": "chime.wav"
     }
   }

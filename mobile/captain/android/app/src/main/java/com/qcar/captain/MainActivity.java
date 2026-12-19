@@ -1,4 +1,4 @@
-package com.bobcar.rider;
+package com.qcar.captain;
 
 import android.content.Intent;
 import android.graphics.Color;
@@ -41,7 +41,7 @@ public class MainActivity extends BridgeActivity {
         getWindow().clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
     }
 
-    // لما يطلع المستخدم من التطبيق: شعار BOB CAR يغطي الشاشة (هو اللي بيبين بقائمة التطبيقات المفتوحة)
+    // لما يطلع المستخدم من التطبيق: شعار Q CAR يغطي الشاشة (هو اللي بيبين بقائمة التطبيقات المفتوحة)
     @Override
     public void onPause() {
         super.onPause();

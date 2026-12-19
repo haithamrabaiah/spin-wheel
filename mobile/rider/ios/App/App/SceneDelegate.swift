@@ -22,7 +22,7 @@ class SceneDelegate: UIResponder, UIWindowSceneDelegate {
         SceneDelegateProxy.shared.scene(scene, continue: userActivity)
     }
 
-    // لما يطلع المستخدم من التطبيق: شعار BOB CAR يغطي الشاشة (هو اللي بيبين بقائمة التطبيقات المفتوحة)
+    // لما يطلع المستخدم من التطبيق: شعار Q CAR يغطي الشاشة (هو اللي بيبين بقائمة التطبيقات المفتوحة)
     func sceneWillResignActive(_ scene: UIScene) {
         guard let w = window, w.viewWithTag(9911) == nil else { return }
         let cover = UIImageView(frame: w.bounds)

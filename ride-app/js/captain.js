@@ -104,7 +104,7 @@ const Captain = {
     DB.data.zones.filter(z => z.active).forEach(z => { if (!m.cc['z' + z.id]) m.circle('z' + z.id, z, z.radius); });
     // دائرة نطاق الطلبات حول الكابتن
     const showRad = me.online && !tr && me.loc && this.st.tab === 'home', rk = showRad ? [me.loc.lat.toFixed(4), me.loc.lng.toFixed(4), this.radius(me)].join(',') : '';
-    if (rk !== this.rk) { this.rk = rk; m.circle('rad', showRad ? me.loc : null, this.radius(me), '#0C5235'); }
+    if (rk !== this.rk) { this.rk = rk; m.circle('rad', showRad ? me.loc : null, this.radius(me), '#222022'); }
     // الخريطة الحرارية: أماكن طلبات اليوم الحقيقية، بتبين بس بالرئيسية وما في رحلة شغالة
     const hp = !tr && this.st.tab === 'home' ? Heat.points() : []; m.heat(hp);
   },

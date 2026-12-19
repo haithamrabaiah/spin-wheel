@@ -87,8 +87,8 @@ Object.assign(Admin, {
         const nid = uid();
         DB.tx(db => { db.users = db.users.filter(u => !(u.phone === phone && u.role === k && u.status === 'rejected'));
           db.users.push(k === 'captain' ? { id: nid, role: 'captain', name, phone, pass: v('au_pw'), status: 'active', wallet: w, rating: 5, car, docs: {}, sessions: [], createdAt: now(), addedBy: App.me().name } : { id: nid, role: 'rider', name, phone, pass: v('au_pw'), status: 'active', wallet: w, walletOn: true, points: 0, rating: 5, createdAt: now(), addedBy: App.me().name });
-          if (w) addTx(db, nid, w, k === 'captain' ? 'رصيد افتتاحي من الإدارة' : 'رصيد ترحيبي من BOB CAR', 'admin');
-          notify(db, nid, 'أهلاً فيك بـ BOB CAR', k === 'captain' ? 'تم إنشاء حسابك ككابتن وتفعيله. سجّل دخولك وابدأ استقبال الطلبات.' : 'تم إنشاء حسابك. اطلب مشوارك الأول!');
+          if (w) addTx(db, nid, w, k === 'captain' ? 'رصيد افتتاحي من الإدارة' : 'رصيد ترحيبي من Q CAR', 'admin');
+          notify(db, nid, 'أهلاً فيك بـ Q CAR', k === 'captain' ? 'تم إنشاء حسابك ككابتن وتفعيله. سجّل دخولك وابدأ استقبال الطلبات.' : 'تم إنشاء حسابك. اطلب مشوارك الأول!');
           audit(db, k === 'captain' ? 'تسجيل كابتن' : 'تسجيل راكب', `${name} • ${phone}`); });
         toast(`تم تسجيل ${k === 'captain' ? 'الكابتن' : 'الراكب'} وتفعيل حسابه`, 'ok'); st.addK = k; this.render(true); };
     };

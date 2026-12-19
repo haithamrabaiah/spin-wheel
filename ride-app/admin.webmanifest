@@ -1,7 +1,7 @@
 {
- "name": "BOB CAR الإدارة",
- "short_name": "إدارة BOB CAR",
- "description": "لوحة إدارة BOB CAR",
+ "name": "Q CAR الإدارة",
+ "short_name": "إدارة Q CAR",
+ "description": "لوحة إدارة Q CAR",
  "lang": "ar",
  "dir": "rtl",
  "id": "./admin.html",

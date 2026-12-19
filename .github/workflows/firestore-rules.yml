@@ -1,4 +1,4 @@
-name: BOB CAR Firestore rules
+name: Q CAR Firestore rules
 
 # بيحط قواعد الحماية (firebase/firestore.rules) على Firebase لحاله مع كل رفع.
 # بيحتاج سر بإعدادات GitHub اسمه FIREBASE_SERVICE_ACCOUNT (مفتاح حساب الخدمة من Firebase).

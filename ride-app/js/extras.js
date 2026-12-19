@@ -1,4 +1,4 @@
-/* ===== ميزات BOB CAR الخاصة: طمّن أهلك، مشاويري الثابتة، طلبات خاصة، هدف اليوم، تنبيه الاستراحة ===== */
+/* ===== ميزات Q CAR الخاصة: طمّن أهلك، مشاويري الثابتة، طلبات خاصة، هدف اليوم، تنبيه الاستراحة ===== */
 const PREFS = [['quiet', '🤫', 'رحلة هادئة'], ['ac', '❄️', 'مكيّف لو سمحت'], ['bags', '🧳', 'معي شنط'], ['kid', '👶', 'معي طفل'], ['wheel', '♿', 'كرسي متحرك'], ['nosmoke', '🚭', 'بدون تدخين'], ['pet', '🐾', 'معي حيوان أليف']];
 const DAYS = ['أحد', 'اثنين', 'ثلاثاء', 'أربعاء', 'خميس', 'جمعة', 'سبت'];
 const dayKey = (t = now()) => new Date(t).toDateString();
@@ -33,8 +33,8 @@ const Extras = {
   famLink(t, kind) {
     const me = App.me(), f = me.family, c = U(t.captainId); if (!f?.phone) return '';
     const txt = kind === 'done'
-      ? `وصلت بالسلامة ✅\nرحلتي مع BOB CAR خلصت الساعة ${hm(t.endAt || now())}.`
-      : `طالع مشوار مع BOB CAR 🚗\nالكابتن: ${c?.name || ''}\nالسيارة: ${c?.car?.model || ''} ${c?.car?.color || ''}\nاللوحة: ${c?.car?.plate || ''}\nمن: ${t.from?.name || ''}\nإلى: ${t.to ? t.to.name : 'بدون وجهة'}\nبحكيلك لما أوصل 👍`;
+      ? `وصلت بالسلامة ✅\nرحلتي مع Q CAR خلصت الساعة ${hm(t.endAt || now())}.`
+      : `طالع مشوار مع Q CAR 🚗\nالكابتن: ${c?.name || ''}\nالسيارة: ${c?.car?.model || ''} ${c?.car?.color || ''}\nاللوحة: ${c?.car?.plate || ''}\nمن: ${t.from?.name || ''}\nإلى: ${t.to ? t.to.name : 'بدون وجهة'}\nبحكيلك لما أوصل 👍`;
     return `https://wa.me/${waIntl(f.phone)}?text=${encodeURIComponent(txt)}`;
   },
   famBtn(t, kind) { const f = App.me().family; return f?.phone ? `<button class="btn ghost fam" data-a="${kind === 'done' ? 'famDone' : 'famGo'}">${ic('wa', 18)} ${kind === 'done' ? `بلّغ ${esc(f.name || 'أهلك')} إنك وصلت` : `طمّن ${esc(f.name || 'أهلك')}`}</button>` : ''; },
@@ -128,12 +128,12 @@ Extras.bubbleSheet = async function () {
   if (!canBubble()) return toast('الأيقونة العائمة بتشتغل بتطبيق الأندرويد', 'bad');
   const st = await Native.bubbleStatus(), on = st.enabled && st.allowed;
   const s = sheet(`<div class="center"><div class="okc sm">${ic('car', 30, 2)}</div></div>
-    <p>لما تطلع من التطبيق على الشاشة الرئيسية، بتضل أيقونة BOB CAR صغيرة عائمة على طرف الشاشة. كبسة عليها بترجعك للتطبيق فوراً، وبتقدر تسحبها لأي مكان.</p>
-    ${st.enabled && !st.allowed ? '<div class="alert bad">لازم تسمح لـ BOB CAR «بالظهور فوق التطبيقات الأخرى» من إعدادات الجوال.</div>' : ''}
+    <p>لما تطلع من التطبيق على الشاشة الرئيسية، بتضل أيقونة Q CAR صغيرة عائمة على طرف الشاشة. كبسة عليها بترجعك للتطبيق فوراً، وبتقدر تسحبها لأي مكان.</p>
+    ${st.enabled && !st.allowed ? '<div class="alert bad">لازم تسمح لـ Q CAR «بالظهور فوق التطبيقات الأخرى» من إعدادات الجوال.</div>' : ''}
     <button class="btn ${on ? 'ghost' : 'lime'}" id="bbT">${on ? 'إيقاف الأيقونة العائمة' : st.enabled ? 'افتح إعدادات الإذن' : 'تشغيل الأيقونة العائمة'}</button>`, { title: 'الأيقونة العائمة' });
   $('#bbT').onclick = async () => {
     await Native.bubbleSet(!on); s.close();
-    toast(on ? 'تم إيقاف الأيقونة العائمة' : st.allowed ? 'تم التشغيل، بتطلع لما تروح للشاشة الرئيسية' : 'فعّل «الظهور فوق التطبيقات» لـ BOB CAR وارجع للتطبيق', on || st.allowed ? 'ok' : '');
+    toast(on ? 'تم إيقاف الأيقونة العائمة' : st.allowed ? 'تم التشغيل، بتطلع لما تروح للشاشة الرئيسية' : 'فعّل «الظهور فوق التطبيقات» لـ Q CAR وارجع للتطبيق', on || st.allowed ? 'ok' : '');
   };
 };
 sharedSettings.bubble = () => Extras.bubbleSheet();
@@ -144,8 +144,8 @@ Extras.autoOpenSheet = async function () {
   await Native.checkOverlay(); const ok = Native.overlayOk;
   const s = sheet(`<div class="center"><div class="okc sm">${ic('bell', 30, 2)}</div></div>
     <p>لما تكون «نشط» ويجيك طلب رحلة والتطبيق مش مفتوح، التطبيق بيفتح لحاله على الطلب وبتضوي الشاشة، حتى لو كانت مقفولة.</p>
-    <p class="mute sm">عشان يشتغل: اسمح لـ BOB CAR «بالظهور فوق التطبيقات الأخرى»، وخليك نشط، وما تسكّر التطبيق من قائمة التطبيقات المفتوحة.</p>
+    <p class="mute sm">عشان يشتغل: اسمح لـ Q CAR «بالظهور فوق التطبيقات الأخرى»، وخليك نشط، وما تسكّر التطبيق من قائمة التطبيقات المفتوحة.</p>
     ${ok ? '<div class="alert ok">✅ مفعّل. التطبيق رح يفتح لحاله لما يجي طلب.</div>' : '<button class="btn lime" id="aoT">السماح بفتح التطبيق تلقائياً</button>'}`, { title: 'فتح التطبيق عند الطلب' });
-  const b = $('#aoT'); if (b) b.onclick = async () => { await Native.askOverlay(); s.close(); toast('فعّل «الظهور فوق التطبيقات» لـ BOB CAR وارجع للتطبيق'); };
+  const b = $('#aoT'); if (b) b.onclick = async () => { await Native.askOverlay(); s.close(); toast('فعّل «الظهور فوق التطبيقات» لـ Q CAR وارجع للتطبيق'); };
 };
 

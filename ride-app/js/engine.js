@@ -105,10 +105,10 @@ const Engine = {
     const rate = s.commission ?? 0.07, comm = r2(fare.total * rate);
     trip.commissionRate = rate; trip.commission = comm; trip.captainNet = r2(fare.total - comm); trip.cashDue = fare.cash;
     // 0.25 من محفظة الراكب لمحفظة الكابتن
-    if (fare.wallet > 0 && rider) { rider.wallet = r2((rider.wallet || 0) - fare.wallet); addTx(db, rider.id, -fare.wallet, 'خصم رحلة من محفظة BOB CAR'); }
+    if (fare.wallet > 0 && rider) { rider.wallet = r2((rider.wallet || 0) - fare.wallet); addTx(db, rider.id, -fare.wallet, 'خصم رحلة من محفظة Q CAR'); }
     if (cap) {
       if (fare.wallet > 0) { cap.wallet = r2((cap.wallet || 0) + fare.wallet); addTx(db, cap.id, fare.wallet, 'من محفظة الراكب'); }
-      cap.wallet = r2((cap.wallet || 0) - comm); db.tx.unshift({ id: uid(), userId: cap.id, amount: -comm, note: 'عمولة BOB CAR', by: 'system', at: now(), internal: true, tripId: trip.id });
+      cap.wallet = r2((cap.wallet || 0) - comm); db.tx.unshift({ id: uid(), userId: cap.id, amount: -comm, note: 'عمولة Q CAR', by: 'system', at: now(), internal: true, tripId: trip.id });
       cap.trips = (cap.trips || 0) + 1;
     }
     if (rider) rider.points = (rider.points || 0) + Math.floor(fare.total * s.pointsPerJod);

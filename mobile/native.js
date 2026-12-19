@@ -14,9 +14,9 @@ const Native = {
     try {
       if (APP !== 'captain' || LS.get('qcar.perm.captain')) await this.LN.requestPermissions();
       if (Capacitor.getPlatform() === 'android') {
-        await this.LN.createChannel({ id: 'ride_requests', name: 'طلبات الرحلات', description: 'رنّة عالية لطلب رحلة جديد', importance: 5, visibility: 1, sound: 'ring.wav', vibration: true, lights: true, lightColor: '#0C5235' });
+        await this.LN.createChannel({ id: 'ride_requests', name: 'طلبات الرحلات', description: 'رنّة عالية لطلب رحلة جديد', importance: 5, visibility: 1, sound: 'ring.wav', vibration: true, lights: true, lightColor: '#222022' });
         await this.LN.createChannel({ id: 'trip_updates', name: 'تحديثات الرحلة والرسائل', description: 'قبول الطلب، وصول الكابتن، الرسائل', importance: 4, visibility: 1, sound: 'chime.wav', vibration: true });
-        await this.LN.createChannel({ id: 'admin', name: 'إشعارات BOB CAR', description: 'عروض وتنبيهات من الإدارة', importance: 4, visibility: 1, sound: 'chime.wav', vibration: true });
+        await this.LN.createChannel({ id: 'admin', name: 'إشعارات Q CAR', description: 'عروض وتنبيهات من الإدارة', importance: 4, visibility: 1, sound: 'chime.wav', vibration: true });
       }
     } catch (e) { console.warn('notifications', e); }
     try { Capacitor.Plugins.App.addListener('appStateChange', s => { this.active = s.isActive; if (s.isActive) { this.cancelRing(); this.cancelCaptainReminders(); this.checkOverlay(); } else this.scheduleCaptainReminders(); }); } catch (e) { }
@@ -39,13 +39,13 @@ const Native = {
     if (e.kind === 'ring') return this.startRing(e);
     if (this.active) return; // البانر داخل التطبيق كافي
     const ch = e.kind === 'admin' ? 'admin' : 'trip_updates';
-    this.LN.schedule({ notifications: [{ id: this.idOf(e.key), title: e.title, body: e.body, channelId: ch, sound: 'chime.wav', smallIcon: 'ic_stat_q', iconColor: '#0C5235', autoCancel: true }] }).catch(() => { });
+    this.LN.schedule({ notifications: [{ id: this.idOf(e.key), title: e.title, body: e.body, channelId: ch, sound: 'chime.wav', smallIcon: 'ic_stat_q', iconColor: '#222022', autoCancel: true }] }).catch(() => { });
   },
   /* رنّة طلب الرحلة: نعيد نشر نفس الإشعار كل 4 ثواني حتى ترن الرنّة مرة ثانية، لحد ما يقبل أو يرفض */
   ringOn: false,
   startRing(e) {
     this.ringE = e; if (this.ringOn) return; this.ringOn = true;
-    const post = () => this.LN.schedule({ notifications: [{ id: this.RING_ID, title: e.title, body: e.body, channelId: 'ride_requests', sound: 'ring.wav', smallIcon: 'ic_stat_q', iconColor: '#0C5235', ongoing: true, autoCancel: true }] }).catch(() => { });
+    const post = () => this.LN.schedule({ notifications: [{ id: this.RING_ID, title: e.title, body: e.body, channelId: 'ride_requests', sound: 'ring.wav', smallIcon: 'ic_stat_q', iconColor: '#222022', ongoing: true, autoCancel: true }] }).catch(() => { });
     if (!this.active) { post(); this.wake(); }
     this.ringIv = setInterval(() => { if (!this.active) post(); }, 4000);
   },
@@ -56,7 +56,7 @@ const Native = {
   async scheduleCaptainReminders() {
     const a = AUTO_N(), me = App.me && App.me(); if (!this.on || APP !== 'captain' || !a.capRemind || !me || !me.online || me.status !== 'active') return this.cancelCaptainReminders();
     const every = Math.max(5, a.capEvery || 15) * 60000, t0 = Date.now();
-    await this.LN.schedule({ notifications: this.REM_IDS.map((id, i) => ({ id, title: 'BOB CAR', body: 'يرجى فتح تطبيق BOB CAR لاستقبال الطلبات.', channelId: 'admin', sound: 'chime.wav', smallIcon: 'ic_stat_q', iconColor: '#0C5235', schedule: { at: new Date(t0 + every * (i + 1)), allowWhileIdle: true } })) }).catch(() => { });
+    await this.LN.schedule({ notifications: this.REM_IDS.map((id, i) => ({ id, title: 'Q CAR', body: 'يرجى فتح تطبيق Q CAR لاستقبال الطلبات.', channelId: 'admin', sound: 'chime.wav', smallIcon: 'ic_stat_q', iconColor: '#222022', schedule: { at: new Date(t0 + every * (i + 1)), allowWhileIdle: true } })) }).catch(() => { });
   },
   cancelCaptainReminders() { if (this.on) this.LN.cancel({ notifications: this.REM_IDS.map(id => ({ id })) }).catch(() => { }); },
   /* حملة الركاب التسويقية: إشعار يومي بالأوقات اللي بتحددها الإدارة */
@@ -69,14 +69,14 @@ const Native = {
     if (a.mktTarget === 'new' && mine.length) return;
     if (a.mktTarget === 'inactive' && mine.some(t => (t.endAt || t.createdAt) > Date.now() - 7 * DAY)) return;
     const times = String(a.mktTimes || '18:00').split(',').slice(0, 3);
-    await this.LN.schedule({ notifications: times.map((tm, i) => { const [h, m] = tm.split(':').map(Number); return { id: this.MKT_IDS[i], title: a.mktTitle, body: a.mktBody, channelId: 'admin', sound: 'chime.wav', smallIcon: 'ic_stat_q', iconColor: '#0C5235', schedule: { on: { hour: h, minute: m }, allowWhileIdle: true } }; }) }).catch(() => { });
+    await this.LN.schedule({ notifications: times.map((tm, i) => { const [h, m] = tm.split(':').map(Number); return { id: this.MKT_IDS[i], title: a.mktTitle, body: a.mktBody, channelId: 'admin', sound: 'chime.wav', smallIcon: 'ic_stat_q', iconColor: '#222022', schedule: { on: { hour: h, minute: m }, allowWhileIdle: true } }; }) }).catch(() => { });
   },
   /* الكابتن متصل: خدمة بالخلفية + موقع GPS (حتى لو الشاشة مقفولة) */
   async captainOnline(on) {
     if (!this.on || !this.BG) return;
     try {
       if (on && !this.watcher) {
-        this.watcher = await this.BG.addWatcher({ backgroundTitle: 'BOB CAR كابتن: أنت متصل', backgroundMessage: 'بتستقبل طلبات الرحلات الآن', requestPermissions: true, stale: false, distanceFilter: 15 }, (loc, err) => {
+        this.watcher = await this.BG.addWatcher({ backgroundTitle: 'Q CAR كابتن: أنت متصل', backgroundMessage: 'بتستقبل طلبات الرحلات الآن', requestPermissions: true, stale: false, distanceFilter: 15 }, (loc, err) => {
           if (err) { if (err.code === 'NOT_AUTHORIZED') toast('اسمح للتطبيق باستخدام الموقع دائماً حتى تستقبل الطلبات', 'bad'); return; }
           if (!loc) return; const p = { lat: loc.latitude, lng: loc.longitude }; if (loc.bearing != null) p.h = loc.bearing; App.gps = p;
           DB.tx(db => { const u = db.users.find(x => x.id === App.uid); if (u) { u.loc = p; u.lastSeen = now(); } });

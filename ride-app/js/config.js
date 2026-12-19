@@ -3,7 +3,7 @@
    وقيّد المفتاح على نطاق موقعك. بدون مفتاح تعمل خريطة بديلة مرسومة. */
 window.QCAR_CONFIG = {
   googleMapsKey: '',
-  // سيرفر BOB CAR (Firebase، الخطة المجانية). هالقيم عامة وبتنحط جوا التطبيق، والحماية من قواعد Firestore.
+  // سيرفر Q CAR (Firebase، الخطة المجانية). هالقيم عامة وبتنحط جوا التطبيق، والحماية من قواعد Firestore.
   firebase: {
     apiKey: 'AIzaSyC8EwxKyiuzDixcGp7pJjmcv5gVEiJf3n8',
     authDomain: 'bobcar-83f04.firebaseapp.com',

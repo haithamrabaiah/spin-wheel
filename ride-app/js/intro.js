@@ -35,7 +35,7 @@ const Intro = {
     if (APP === 'admin' || navigator.webdriver && !/[?&]intro/.test(location.search)) return;
     const el = document.createElement('div'); el.id = 'intro'; el.setAttribute('role', 'presentation');
     el.innerHTML = `${this.svg()}
-      <div class="ibrand"><b>BOB CAR</b><span>${APP === 'captain' ? 'تطبيق الكابتن' : 'اطلب رحلتك بسهولة'}</span></div>`;
+      <div class="ibrand"><img src="icons/qcar-mark-black.png" alt="Q CAR"><span>${APP === 'captain' ? 'تطبيق الكابتن' : 'اطلب رحلتك بسهولة'}</span></div>`;
     document.body.appendChild(el);
     const end = () => { if (!el.isConnected || el.classList.contains('out')) return; el.classList.add('out'); setTimeout(() => el.remove(), 450); };
     el.addEventListener('click', end); setTimeout(end, 3400);

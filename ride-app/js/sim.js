@@ -50,7 +50,7 @@ const Sim = {
       ${row('المسافة على الشارع', `${r2(km).toFixed(2)} كم`)}${row('الوقت التقريبي', `${mins} دقيقة`)}
       ${row('أجرة المشوار', JOD(f.total), 'tot')}
       ${row('من محفظة الراكب (للكابتن)', JOD(f.wallet))}${row('الكابتن بيجمع نقداً', JOD(f.cash))}
-      ${row(`عمولة BOB CAR (${Math.round((S().commission ?? 0.07) * 100)}%) • للإدارة بس`, JOD(comm))}${row('صافي الكابتن', JOD(r2(f.total - comm)))}
+      ${row(`عمولة Q CAR (${Math.round((S().commission ?? 0.07) * 100)}%) • للإدارة بس`, JOD(comm))}${row('صافي الكابتن', JOD(r2(f.total - comm)))}
       <small class="mute">فتحة العداد ${JOD(S().startFare ?? FARE0.startFare)} + ${JOD(S().kmFare ?? FARE0.kmFare)} لكل كم + ${JOD(S().minuteFare ?? FARE0.minuteFare)} لكل دقيقة، وأقل أجرة ${JOD(S().minimumFare ?? FARE0.minimumFare)}. بتتغير من «إعدادات الأجرة».</small></div>`;
   },
   player() {

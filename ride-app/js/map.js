@@ -239,7 +239,7 @@ class MapView {
   }
   gIcon(m) {
     const k = m.kind;
-    if (k === 'car' || k === 'carIdle') return { path: CAR_PATH, fillColor: k === 'car' ? '#0C5235' : '#f4f4f4', fillOpacity: 1, strokeColor: '#0b0b0b', strokeWeight: 1.6, scale: 1.25, rotation: m.cur.h || 0, anchor: new google.maps.Point(0, 0) };
+    if (k === 'car' || k === 'carIdle') return { path: CAR_PATH, fillColor: k === 'car' ? '#222022' : '#f4f4f4', fillOpacity: 1, strokeColor: '#0b0b0b', strokeWeight: 1.6, scale: 1.25, rotation: m.cur.h || 0, anchor: new google.maps.Point(0, 0) };
     if (k === 'drop') return { path: PIN_PATH, fillColor: '#ff5a5a', fillOpacity: 1, strokeColor: '#fff', strokeWeight: 2, scale: 1.2, anchor: new google.maps.Point(0, 0) };
     if (k === 'pickup') return { path: PIN_PATH, fillColor: '#2ecc8f', fillOpacity: 1, strokeColor: '#fff', strokeWeight: 2, scale: 1.2, anchor: new google.maps.Point(0, 0) };
     return { path: google.maps.SymbolPath.CIRCLE, fillColor: k === 'me' ? '#111' : '#5b9dff', fillOpacity: 1, strokeColor: '#fff', strokeWeight: 3, scale: 8 };
@@ -417,7 +417,7 @@ class MapView {
   static mkSvg(k, label) {
     // مجسم السيارة (صورة من فوق) وبيلف حسب اتجاه الكابتن
     const car = () => `<g class="rot"><ellipse cx="1.8" cy="2.5" rx="13.5" ry="27" fill="#000" opacity=".16"/><image href="icons/car-top.png" x="-13" y="-28.5" width="26" height="57"/></g>`;
-    if (k === 'car') return `<circle r="20" fill="#0C5235" opacity=".18"/>${car('#0C5235')}`;
+    if (k === 'car') return `<circle r="20" fill="#222022" opacity=".18"/>${car('#222022')}`;
     if (k === 'carIdle') return car('#f4f4f4');
     // أسهم الكباتن بلوحة الإدارة: أخضر متاح، برتقالي في رحلة
     if (k === 'carA' || k === 'carB') { const c = k === 'carA' ? '#1e8e3e' : '#f57c00'; return `<circle r="19" fill="#000" opacity=".18" cy="2"/><circle r="17" fill="${c}" stroke="#fff" stroke-width="3"/><g class="rot"><path d="M0,-9 L7.5,7.5 L0,3.5 L-7.5,7.5 Z" fill="#fff"/></g>`; }

@@ -1,4 +1,4 @@
-/* ===== BOB CAR: الربط مع السيرفر (Firebase - الخطة المجانية Spark) =====
+/* ===== Q CAR: الربط مع السيرفر (Firebase - الخطة المجانية Spark) =====
    - كل التطبيقات (راكب، كابتن، إدارة) بتشوف نفس البيانات من Firestore.
    - كلمات المرور ما بتنحفظ أبداً بقاعدة البيانات: بتنحفظ عند Firebase Authentication بس.
    - البيانات بتنحفظ نسخة منها على الجهاز عشان التطبيق يفتح بسرعة حتى لو النت ضعيف.
@@ -417,7 +417,7 @@ const Cloud = (() => {
       try { const s = await fs.collection('logins').doc(loginId(APP, p)).get(); if (s.exists) email = s.data().email; } catch (e) { return { err: errAr(e) }; }
       if (!email && APP === 'admin') email = MAIN_ADMIN;
       if (!email) {
-        for (const r of ['captain', 'rider', 'admin'].filter(r => r !== APP)) if (await this.exists(r, p)) return { err: r === 'captain' ? 'هذا حساب كابتن. افتح تطبيق «BOB CAR كابتن» لتسجيل الدخول.' : r === 'rider' ? 'هذا حساب راكب. افتح تطبيق «BOB CAR» للركاب لتسجيل الدخول.' : 'هذا حساب إدارة. ادخل من لوحة الإدارة.', other: true };
+        for (const r of ['captain', 'rider', 'admin'].filter(r => r !== APP)) if (await this.exists(r, p)) return { err: r === 'captain' ? 'هذا حساب كابتن. افتح تطبيق «Q CAR كابتن» لتسجيل الدخول.' : r === 'rider' ? 'هذا حساب راكب. افتح تطبيق «Q CAR» للركاب لتسجيل الدخول.' : 'هذا حساب إدارة. ادخل من لوحة الإدارة.', other: true };
         return { err: 'bad' };
       }
       try { await auth.signInWithEmailAndPassword(email, pass); } catch (e) { return { err: ['auth/wrong-password', 'auth/invalid-credential', 'auth/invalid-login-credentials', 'auth/user-not-found', 'auth/invalid-email'].includes(e.code) ? 'bad' : errAr(e) }; }

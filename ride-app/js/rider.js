@@ -151,7 +151,7 @@ const Rider = {
     } else if (st.tab === 'wallet') {
       const s = S(), on = me.walletOn !== false, per = s.walletPerTrip ?? .25, tx = DB.data.tx.filter(x => x.userId === me.id && !x.internal);
       P.innerHTML = `<h1 class="pt">المحفظة</h1>
-      <div class="card wallet rw"><div class="row between"><small>رصيد محفظة BOB CAR</small><span class="pill ${on ? 'ok' : ''}">${on ? 'مفعّلة' : 'مغلقة'}</span></div><b class="num ${me.wallet < 0 ? 'red-t' : ''}">${JOD(me.wallet || 0)}</b>
+      <div class="card wallet rw"><div class="row between"><small>رصيد محفظة Q CAR</small><span class="pill ${on ? 'ok' : ''}">${on ? 'مفعّلة' : 'مغلقة'}</span></div><b class="num ${me.wallet < 0 ? 'red-t' : ''}">${JOD(me.wallet || 0)}</b>
         <div class="row between wtog"><span><b>${on ? 'المحفظة مفعّلة' : 'المحفظة مغلقة'}</b><small class="mute">${on ? `على كل رحلة بينخصم ${JOD(per)} من المحفظة ومن أجرتك` : 'ما رح ينخصم شي من المحفظة، وبتدفع الأجرة كاملة'}</small></span><button class="tog ${on ? 'on' : ''}" data-a="walletToggle" aria-label="تفعيل أو إغلاق المحفظة"></button></div>
         ${on && (me.wallet || 0) < per ? `<p class="alert bad">رصيدك أقل من ${JOD(per)}، ما رح ينخصم شي لحد ما تشحن.</p>` : ''}
         <button class="btn ghost" data-a="topup">${ic('plus', 18)} طلب شحن</button></div>
@@ -164,7 +164,7 @@ const Rider = {
       <div class="two"><button class="card st" data-a="openWallet"><small>رصيد المحفظة</small><b class="num ${me.wallet < 0 ? 'red-t' : ''}">${JOD(me.wallet || 0)}</b><span class="lnk">فتح المحفظة</span></button><div class="card st"><small>نقاط الولاء</small><b class="num lime-t">${me.points || 0}</b><button class="lnk" data-a="redeem" ${canRedeem ? '' : 'disabled'}>${canRedeem ? 'استبدال بـ ' + JOD(me.points * s.pointValue) : `تحتاج ${s.minRedeem} نقطة للاستبدال`}</button></div></div>
       <button class="card invb" data-a="invite">${ic('gift', 26)}<span><b>ادعُ صديق واكسب ${S().referPts ?? 200} نقطة</b><small>شارك كود الدعوة تبعك</small></span>${ic('chevL', 18)}</button>
       ${menuGroup('رحلاتي ومكافآتي', [['myTrips', 'history', 'رحلاتي'], ...((DB.data.wheel?.spins || []).some(x => x.userId === me.id) ? [['myPrizes', 'star', 'جوائزي']] : [])])}
-      ${menuGroup('ميزات BOB CAR', [['routes', 'pin', 'مشاويري الثابتة'], ['family', 'wa', me.family?.phone ? `طمّن أهلك • ${esc(me.family.name)}` : 'طمّن أهلك'], ...(canBubble() ? [['bubble', 'car', 'الأيقونة العائمة']] : [])])}
+      ${menuGroup('ميزات Q CAR', [['routes', 'pin', 'مشاويري الثابتة'], ['family', 'wa', me.family?.phone ? `طمّن أهلك • ${esc(me.family.name)}` : 'طمّن أهلك'], ...(canBubble() ? [['bubble', 'car', 'الأيقونة العائمة']] : [])])}
       ${menuGroup('الحساب', [['editName', 'edit', 'تعديل الاسم'], ['pass', 'key', 'تغيير كلمة المرور'], ['invite', 'users', 'دعوة صديق']])}
       ${menuGroup('تنبيهات الجهاز', [['notifOn', 'bell', 'تفعيل إشعارات الجهاز'], ['mktToggle', 'gift', me.mktOptIn === false ? 'تشغيل إشعارات العروض' : 'إيقاف إشعارات العروض']])}
       ${helpGroups()}${dangerGroup()}`;
@@ -200,7 +200,7 @@ const Rider = {
       request: () => this.request(st.to),
       cancel: async () => { if (await ask('إلغاء الرحلة؟', 'بدون أي رسوم إلغاء.', 'نعم، ألغِ الرحلة', true)) { DB.tx(db => Engine.cancelIn(db, db.trips.find(x => x.id === t.id), 'rider')); toast('تم إلغاء الرحلة'); st.stage = 'home'; st.to = null; this.render(true); } },
       call: () => callInfo(U(t.captainId)), chat: () => chat(t, 'rider'),
-      share: async () => { const c = U(t.captainId); const txt = `أنا برحلة مع BOB CAR: الكابتن ${c?.name} • ${c?.car?.model} • لوحة ${c?.car?.plate}. من ${t.from.name} إلى ${t.to ? t.to.name : 'بدون وجهة'}`; try { await navigator.clipboard.writeText(txt); toast('تم نسخ تفاصيل الرحلة', 'ok'); } catch (err) { sheet(`<p>${esc(txt)}</p>`, { title: 'مشاركة الرحلة' }); } },
+      share: async () => { const c = U(t.captainId); const txt = `أنا برحلة مع Q CAR: الكابتن ${c?.name} • ${c?.car?.model} • لوحة ${c?.car?.plate}. من ${t.from.name} إلى ${t.to ? t.to.name : 'بدون وجهة'}`; try { await navigator.clipboard.writeText(txt); toast('تم نسخ تفاصيل الرحلة', 'ok'); } catch (err) { sheet(`<p>${esc(txt)}</p>`, { title: 'مشاركة الرحلة' }); } },
       sos: () => sheet(`<p>في حالة الطوارئ اتصل بالرقم <b class="num">911</b> (الدفاع المدني والأمن العام).</p><a class="btn red" href="tel:911">${ic('phone', 18)} اتصل بـ 911</a><p class="mute sm">رقم الرحلة: <span class="num">${t.id}</span> • لوحة السيارة: <span class="num">${esc(U(t.captainId)?.car?.plate || '')}</span></p>`, { title: 'طوارئ' }),
       rate: () => { const r = st.rate || 5; DB.tx(db => { const tr = db.trips.find(x => x.id === t.id); tr.rated = true; tr.riderRating = r; const c = db.users.find(u => u.id === tr.captainId); if (c) c.rating = r3(((c.rating || 5) * 9 + r) / 10); }); st.rate = 0; st.stage = 'home'; st.from = { name: t.to.name, lat: t.to.lat, lng: t.to.lng }; st.to = null; st.promo = ''; toast('شكراً لتقييمك', 'ok'); this.render(true); },
       skipRate: () => { DB.tx(db => { db.trips.find(x => x.id === t.id).rated = true; }); st.stage = 'home'; st.to = null; this.render(true); },
@@ -250,7 +250,7 @@ function topupForm(me) {
 }
 function supportForm(me) {
   const mine = DB.data.inbox.filter(m => m.userId === me.id).slice().reverse();
-  const s = sheet(`<div class="schat">${mine.map(m => `<div class="bub me"><p>${esc(m.text)}</p><small>${ago(m.at)}</small></div>${m.reply ? `<div class="bub them"><b>دعم BOB CAR</b><p>${esc(m.reply)}</p></div>` : `<div class="bub wait"><small>${ic('clock', 14)} بانتظار رد الدعم</small></div>`}`).join('') || `<p class="mute center">اكتبلنا مشكلتك أو سؤالك، وفريق الدعم بيرد عليك هون وبيوصلك إشعار.</p>`}</div>
+  const s = sheet(`<div class="schat">${mine.map(m => `<div class="bub me"><p>${esc(m.text)}</p><small>${ago(m.at)}</small></div>${m.reply ? `<div class="bub them"><b>دعم Q CAR</b><p>${esc(m.reply)}</p></div>` : `<div class="bub wait"><small>${ic('clock', 14)} بانتظار رد الدعم</small></div>`}`).join('') || `<p class="mute center">اكتبلنا مشكلتك أو سؤالك، وفريق الدعم بيرد عليك هون وبيوصلك إشعار.</p>`}</div>
     <form id="sf" class="form"><div class="inp"><textarea id="st" required rows="3" placeholder="اكتب رسالتك…"></textarea></div><button class="btn lime">${ic('send', 18)} إرسال</button></form>
     <button class="btn ghost" data-x="wa">${ic('wa', 18)} أو راسلنا على واتساب <span class="num" dir="ltr">${esc(S().whatsapp || WA_DEFAULT)}</span></button>`, { title: 'تواصل مع الدعم' });
   const c = $('.schat'); if (c) c.scrollTop = c.scrollHeight;
@@ -289,7 +289,7 @@ function menuGroup(title, items) {
 function helpGroups() {
   const wa = S().whatsapp || WA_DEFAULT;
   return menuGroup('المساعدة والتواصل', [['support', 'msg', 'تواصل مع الدعم داخل التطبيق', 'رسالة مكتوبة وبنرد عليك هون'], ['whatsapp', 'wa', 'تواصل معنا على واتساب', `<span class="num" dir="ltr">${esc(wa)}</span>`], ['faq', 'help', 'الأسئلة الشائعة']])
-    + menuGroup('عن التطبيق', [['terms', 'doc', 'الشروط والأحكام'], ['privacy', 'shield', 'سياسة الخصوصية'], ['about', 'info', 'عن BOB CAR']]);
+    + menuGroup('عن التطبيق', [['terms', 'doc', 'الشروط والأحكام'], ['privacy', 'shield', 'سياسة الخصوصية'], ['about', 'info', 'عن Q CAR']]);
 }
 function dangerGroup() {
   return `<div class="menu mtop"><button data-a="logout" class="red-t">${ic('logout', 20)}<span>تسجيل الخروج</span></button><button data-a="deleteAcc" class="red-t">${ic('userX', 20)}<span>حذف الحساب</span></button></div>`;
@@ -299,11 +299,11 @@ const FAQ = {
   captain: [['كيف بتوصلني الطلبات؟', () => 'اضغط «اضغط لتصبح نشطاً»، والطلبات القريبة ضمن نطاق التوزيع اللي اخترته بتوصلك مع رنة.'], ['كيف بغير نطاق التوزيع؟', () => 'من خانة النطاق على الخريطة بالشاشة الرئيسية، من 1 لـ 10 كم.'], ['كيف بشحن المحفظة؟', () => 'من صفحة المحفظة اضغط «طلب شحن» وابعث رقم الحوالة، والإدارة بتضيف الرصيد.'], ['ليش ما بتوصلني طلبات؟', () => `تأكد إنك نشط، وإن الموقع شغال، وإن رصيدك فوق ${JOD(S().minCaptainBalance)}.`]],
 };
 const sharedSettings = {
-  whatsapp: me => openExt(waLink(`مرحبا BOB CAR، أنا ${me.name} (${me.role === 'captain' ? 'كابتن' : 'راكب'}) رقمي ${me.phone}`)),
+  whatsapp: me => openExt(waLink(`مرحبا Q CAR، أنا ${me.name} (${me.role === 'captain' ? 'كابتن' : 'راكب'}) رقمي ${me.phone}`)),
   faq: me => sheet(`<div class="faq">${FAQ[me.role === 'captain' ? 'captain' : 'rider'].map(([q, a]) => `<details class="card"><summary><b>${q}</b></summary><p>${esc(a())}</p></details>`).join('')}</div><button class="btn ghost" data-x="wa">${ic('wa', 18)} لسا عندك سؤال؟ راسلنا على واتساب</button>`, { title: 'الأسئلة الشائعة' }) && ($('[data-x="wa"]').onclick = () => sharedSettings.whatsapp(me)),
-  terms: () => sheet(`<div class="doct"><p>باستخدامك تطبيق BOB CAR فأنت توافق على التالي:</p><ol><li>BOB CAR منصة بتوصل الراكب بالكابتن داخل الأردن.</li><li>الأجرة بتنحسب حسب المسافة وبتظهر قبل الطلب (تقريبية) وبعد الرحلة (نهائية).</li><li>الدفع نقداً للكابتن، مع خصم المحفظة إذا كانت مفعّلة.</li><li>الاحترام واجب بين الراكب والكابتن، وأي إساءة بتعرّض الحساب للإيقاف.</li><li>الكابتن مسؤول عن صلاحية رخصته وترخيص سيارته.</li><li>بيحق لـ BOB CAR إيقاف أي حساب بيخالف هاي الشروط.</li></ol></div>`, { title: 'الشروط والأحكام' }),
+  terms: () => sheet(`<div class="doct"><p>باستخدامك تطبيق Q CAR فأنت توافق على التالي:</p><ol><li>Q CAR منصة بتوصل الراكب بالكابتن داخل الأردن.</li><li>الأجرة بتنحسب حسب المسافة وبتظهر قبل الطلب (تقريبية) وبعد الرحلة (نهائية).</li><li>الدفع نقداً للكابتن، مع خصم المحفظة إذا كانت مفعّلة.</li><li>الاحترام واجب بين الراكب والكابتن، وأي إساءة بتعرّض الحساب للإيقاف.</li><li>الكابتن مسؤول عن صلاحية رخصته وترخيص سيارته.</li><li>بيحق لـ Q CAR إيقاف أي حساب بيخالف هاي الشروط.</li></ol></div>`, { title: 'الشروط والأحكام' }),
   privacy: () => sheet(`<div class="doct"><ol><li>بنجمع الاسم ورقم الهاتف وموقعك أثناء استخدام التطبيق فقط، عشان نوصلك بالكابتن أو الراكب.</li><li>موقع الكابتن بيظهر للراكب بس خلال الرحلة.</li><li>ما بنبيع بياناتك لأي جهة.</li><li>صور الوثائق للكابتن بتشوفها الإدارة بس للتحقق.</li><li>بتقدر تحذف حسابك من الإعدادات بأي وقت. سجل الرحلات المالي بنحتفظ فيه حسب القانون.</li></ol></div>`, { title: 'سياسة الخصوصية' }),
-  about: me => sheet(`<div class="center"><img class="brandlogo" src="icons/${me.role === 'captain' ? 'captain' : 'rider'}-512.png" alt="BOB CAR"><h2>${APP_NAME}</h2><p class="mute">الإصدار <span class="num">1.0.0</span></p><p>تطبيق نقل ركاب أردني، مشوارك أوفر وأسهل.</p></div>`, { title: 'عن BOB CAR' }),
+  about: me => sheet(`<div class="center"><img class="brandlogo" src="icons/${me.role === 'captain' ? 'captain' : 'rider'}-512.png" alt="Q CAR"><h2>${APP_NAME}</h2><p class="mute">الإصدار <span class="num">1.0.0</span></p><p>تطبيق نقل ركاب أردني، مشوارك أوفر وأسهل.</p></div>`, { title: 'عن Q CAR' }),
   invite: me => inviteSheet(me),
   deleteAcc: me => deleteAccount(me),
 };
@@ -314,7 +314,7 @@ function inviteSheet(me) {
   const reward = cap ? `${JOD(s.referJod ?? 1)} لمحفظتك` : `${s.referPts ?? 200} نقطة إلك و${s.referPts ?? 200} نقطة لصاحبك`;
   const when = cap ? 'لما ينضم ككابتن وتوافق عليه الإدارة' : 'لما يكمّل أول رحلة';
   const link = s.appLink ? `\n${s.appLink}` : '';
-  const txt = cap ? `انضم لكباتن BOB CAR واكسب من سيارتك 🚖 سجّل بكود الدعوة: ${code}${link}` : `جرّب BOB CAR، مشوارك أوفر 🚕 سجّل بكود الدعوة ${code} وخذ ${s.referPts ?? 200} نقطة هدية!${link}`;
+  const txt = cap ? `انضم لكباتن Q CAR واكسب من سيارتك 🚖 سجّل بكود الدعوة: ${code}${link}` : `جرّب Q CAR، مشوارك أوفر 🚕 سجّل بكود الدعوة ${code} وخذ ${s.referPts ?? 200} نقطة هدية!${link}`;
   sheet(`<div class="center invite"><div class="okc">${ic('gift', 40, 2)}</div><h2>ادعُ ${cap ? 'كابتن' : 'صديق'} واكسب</h2><p class="mute">بتاخذ ${reward} ${when}.</p>
     <div class="refc"><small class="mute">كود الدعوة تبعك</small><b class="num" dir="ltr">${code}</b><button class="lnk" data-x="copy">${ic('doc', 16)} نسخ الكود</button></div>
     <div class="two"><button class="btn lime" data-x="wa">${ic('wa', 18)} واتساب</button><button class="btn ghost" data-x="share">${ic('share', 18)} مشاركة</button></div>
@@ -322,7 +322,7 @@ function inviteSheet(me) {
   const copy = async () => { try { await navigator.clipboard.writeText(code); toast('تم نسخ الكود', 'ok'); } catch (e) { toast('الكود: ' + code); } };
   $('[data-x="copy"]').onclick = copy;
   $('[data-x="wa"]').onclick = () => openExt('https://wa.me/?text=' + encodeURIComponent(txt));
-  $('[data-x="share"]').onclick = async () => { try { if (navigator.share) return await navigator.share({ title: 'BOB CAR', text: txt }); } catch (e) { return; } try { await navigator.clipboard.writeText(txt); toast('تم نسخ رسالة الدعوة', 'ok'); } catch (e) { toast(txt); } };
+  $('[data-x="share"]').onclick = async () => { try { if (navigator.share) return await navigator.share({ title: 'Q CAR', text: txt }); } catch (e) { return; } try { await navigator.clipboard.writeText(txt); toast('تم نسخ رسالة الدعوة', 'ok'); } catch (e) { toast(txt); } };
 }
 /* مكافأة الدعوة: مرة وحدة لكل مدعو */
 function payReferral(db, invitee) {

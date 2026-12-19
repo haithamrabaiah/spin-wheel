@@ -1,4 +1,4 @@
-package com.bobcar.rider;
+package com.qcar.captain;
 
 import android.content.Context;
 import android.content.Intent;
@@ -19,7 +19,7 @@ import android.view.WindowManager;
 import android.widget.FrameLayout;
 import android.widget.ImageView;
 
-/** أيقونة BOB CAR العائمة فوق الشاشة الرئيسية: دائرة بحلقة خضرا ونقطة حالة (متصل). كبسة بترجعك للتطبيق، وبتقدر تسحبها. */
+/** أيقونة Q CAR العائمة فوق الشاشة الرئيسية: دائرة بحلقة خضرا ونقطة حالة (متصل). كبسة بترجعك للتطبيق، وبتقدر تسحبها. */
 public final class Bubble {
     private static View view;
     private static View dot;
@@ -71,9 +71,9 @@ public final class Bubble {
         int ring = (int) (3 * d), inner = size - (int) (6 * d);
         iv.setImageResource(R.mipmap.ic_launcher_round);
         iv.setScaleType(ImageView.ScaleType.FIT_CENTER);
-        iv.setBackground(circle(Color.WHITE, Color.parseColor("#0C5235"), ring));
+        iv.setBackground(circle(Color.WHITE, Color.parseColor("#222022"), ring));
         iv.setPadding(ring, ring, ring, ring);
-        iv.setContentDescription("BOB CAR");
+        iv.setContentDescription("Q CAR");
         FrameLayout.LayoutParams ip = new FrameLayout.LayoutParams(inner, inner, Gravity.CENTER);
         box.addView(iv, ip);
         dot = new View(c);
