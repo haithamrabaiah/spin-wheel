@@ -7,6 +7,7 @@
 	objects = {
 
 /* Begin PBXBuildFile section */
+		A0C0FFEE0000000000000B01 /* PrivacyInfo.xcprivacy in Resources */ = {isa = PBXBuildFile; fileRef = A0C0FFEE0000000000000A01 /* PrivacyInfo.xcprivacy */; };
 		A0C0FFEE0000000000000101 /* chime.wav in Resources */ = {isa = PBXBuildFile; fileRef = A0C0FFEE0000000000000001 /* chime.wav */; };
 		A0C0FFEE0000000000000100 /* ring.wav in Resources */ = {isa = PBXBuildFile; fileRef = A0C0FFEE0000000000000000 /* ring.wav */; };
 		2FAD9763203C412B000D30F8 /* config.xml in Resources */ = {isa = PBXBuildFile; fileRef = 2FAD9762203C412B000D30F8 /* config.xml */; };
@@ -21,6 +22,7 @@
 /* End PBXBuildFile section */
 
 /* Begin PBXFileReference section */
+		A0C0FFEE0000000000000A01 /* PrivacyInfo.xcprivacy */ = {isa = PBXFileReference; lastKnownFileType = text.xml; path = PrivacyInfo.xcprivacy; sourceTree = "<group>"; };
 		A0C0FFEE0000000000000001 /* chime.wav */ = {isa = PBXFileReference; lastKnownFileType = audio.wav; path = chime.wav; sourceTree = "<group>"; };
 		A0C0FFEE0000000000000000 /* ring.wav */ = {isa = PBXFileReference; lastKnownFileType = audio.wav; path = ring.wav; sourceTree = "<group>"; };
 		2FAD9762203C412B000D30F8 /* config.xml */ = {isa = PBXFileReference; lastKnownFileType = text.xml; path = config.xml; sourceTree = "<group>"; };
@@ -77,6 +79,7 @@
 				504EC3131FED79650016851F /* Info.plist */,
 				2FAD9762203C412B000D30F8 /* config.xml */,
 				50B271D01FEDC1A000F3C39B /* public */,
+				A0C0FFEE0000000000000A01 /* PrivacyInfo.xcprivacy */,
 				A0C0FFEE0000000000000001 /* chime.wav */,
 				A0C0FFEE0000000000000000 /* ring.wav */,
 			);
@@ -150,6 +153,7 @@
 			files = (
 				504EC3121FED79650016851F /* LaunchScreen.storyboard in Resources */,
 				50B271D11FEDC1A000F3C39B /* public in Resources */,
+				A0C0FFEE0000000000000B01 /* PrivacyInfo.xcprivacy in Resources */,
 				A0C0FFEE0000000000000101 /* chime.wav in Resources */,
 				A0C0FFEE0000000000000100 /* ring.wav in Resources */,
 				504EC30F1FED79650016851F /* Assets.xcassets in Resources */,
@@ -317,7 +321,7 @@
 				);
 				MARKETING_VERSION = 1.0;
 				OTHER_SWIFT_FLAGS = "$(inherited) \"-D\" \"COCOAPODS\" \"-DDEBUG\"";
-				PRODUCT_BUNDLE_IDENTIFIER = com.qcar.rider;
+				PRODUCT_BUNDLE_IDENTIFIER = com.bobcar.rider;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SWIFT_ACTIVE_COMPILATION_CONDITIONS = DEBUG;
 				SWIFT_VERSION = 5.0;
@@ -338,7 +342,7 @@
 					"@executable_path/Frameworks",
 				);
 				MARKETING_VERSION = 1.0;
-				PRODUCT_BUNDLE_IDENTIFIER = com.qcar.rider;
+				PRODUCT_BUNDLE_IDENTIFIER = com.bobcar.rider;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SWIFT_ACTIVE_COMPILATION_CONDITIONS = "";
 				SWIFT_VERSION = 5.0;

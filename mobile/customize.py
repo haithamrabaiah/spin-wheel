@@ -399,8 +399,8 @@ for app, cfg in APPS.items():
 <resources>
     <string name="app_name">{cfg['name']}</string>
     <string name="title_activity_main">{cfg['name']}</string>
-    <string name="package_name">com.qcar.{app}</string>
-    <string name="custom_url_scheme">com.qcar.{app}</string>
+    <string name="package_name">com.bobcar.{app}</string>
+    <string name="custom_url_scheme">com.bobcar.{app}</string>
     <string name="capacitor_background_geolocation_notification_channel_name">الاتصال بالخلفية</string>
     <string name="capacitor_background_geolocation_notification_icon">drawable/ic_stat_q</string>
     <string name="capacitor_background_geolocation_notification_color">#0C5235</string>
@@ -447,11 +447,11 @@ for app, cfg in APPS.items():
         open(pl, 'w').write(s)
 
     # ===================== العلامة المائية والأيقونة العائمة =====================
-    jdir = os.path.join(root, f'android/app/src/main/java/com/qcar/{app}')
+    jdir = os.path.join(root, f'android/app/src/main/java/com/bobcar/{app}')
     if os.path.isdir(jdir):
-        write(f'{jdir}/MainActivity.java', MAIN_ACTIVITY.replace('PKG', f'com.qcar.{app}'))
-        write(f'{jdir}/Bubble.java', BUBBLE.replace('PKG', f'com.qcar.{app}'))
-        write(f'{jdir}/BubblePlugin.java', BUBBLE_PLUGIN.replace('PKG', f'com.qcar.{app}'))
+        write(f'{jdir}/MainActivity.java', MAIN_ACTIVITY.replace('PKG', f'com.bobcar.{app}'))
+        write(f'{jdir}/Bubble.java', BUBBLE.replace('PKG', f'com.bobcar.{app}'))
+        write(f'{jdir}/BubblePlugin.java', BUBBLE_PLUGIN.replace('PKG', f'com.bobcar.{app}'))
         man = os.path.join(root, 'android/app/src/main/AndroidManifest.xml'); s2 = open(man).read()
         line = '    <uses-permission android:name="android.permission.SYSTEM_ALERT_WINDOW" />'
         if line not in s2: s2 = s2.replace('    <uses-permission android:name="android.permission.INTERNET" />', '    <uses-permission android:name="android.permission.INTERNET" />\n' + line)

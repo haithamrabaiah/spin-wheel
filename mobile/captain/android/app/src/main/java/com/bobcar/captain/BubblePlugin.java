@@ -1,4 +1,4 @@
-package com.qcar.rider;
+package com.bobcar.captain;
 
 import android.content.Intent;
 import android.net.Uri;

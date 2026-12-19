@@ -9,6 +9,9 @@ jobs:
   android:
     name: Android APK (${{ matrix.app }})
     runs-on: ubuntu-latest
+    env:
+      VERSION_CODE: ${{ github.run_number }}
+      KS_B64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
     strategy:
       fail-fast: false
       matrix:
@@ -38,6 +41,25 @@ jobs:
         with:
           name: BOBCAR-${{ matrix.app }}-android
           path: mobile/BOBCAR-${{ matrix.app }}.apk
+      # نسخة المتجر (AAB موقّع): بتشتغل بس لما يكون مفتاح التوقيع مضاف بـ GitHub Secrets
+      - name: Build signed AAB for Google Play
+        if: ${{ env.KS_B64 != '' }}
+        env:
+          KS_B64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          BOBCAR_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          BOBCAR_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          BOBCAR_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        working-directory: mobile/${{ matrix.app }}/android
+        run: |
+          echo "$KS_B64" | base64 -d > "$RUNNER_TEMP/bobcar.jks"
+          BOBCAR_KEYSTORE="$RUNNER_TEMP/bobcar.jks" ./gradlew bundleRelease --no-daemon --stacktrace
+          rm -f "$RUNNER_TEMP/bobcar.jks"
+          cp app/build/outputs/bundle/release/app-release.aab ../../BOBCAR-${{ matrix.app }}.aab
+      - uses: actions/upload-artifact@v4
+        if: ${{ hashFiles(format('mobile/BOBCAR-{0}.aab', matrix.app)) != '' }}
+        with:
+          name: BOBCAR-${{ matrix.app }}-play-store
+          path: mobile/BOBCAR-${{ matrix.app }}.aab
 
   ios:
     name: iOS build check (${{ matrix.app }})

@@ -1,4 +1,4 @@
-package com.qcar.rider;
+package com.bobcar.rider;
 
 import android.content.Context;
 import android.content.Intent;
