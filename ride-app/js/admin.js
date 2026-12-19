@@ -5,6 +5,8 @@ const PAGES = [
   ['sendcode', 'send', 'إرسال كود'], ['addbal', 'search', 'إضافة رصيد'], ['topups', 'wallet', 'شحن المحفظة'], ['bans', 'ban', 'حظر كابتن'], ['notifs', 'bell', 'الإشعارات'], ['autonotifs', 'clock', 'الإشعارات التلقائية'], ['wheel', 'gift', 'إدارة دولاب الحظ'],
   ['test', 'flask', 'تجربة المشوار'], ['resets', 'key', 'استعادة كلمة المرور'], ['inbox', 'inbox', 'البريد الوارد'], ['roles', 'shield', 'الرتب والصلاحيات'], ['audit', 'history', 'سجل العمليات'],
 ];
+// صفحات بتعتمد على سجل الرحلات: بنوضّح إذا الأقدم من 60 يوم لسا مش محمّل
+const OLD_PAGES = ['stats', 'trips', 'captains', 'riders', 'commissions', 'daily', 'capreport'];
 const LIVE_PAGES = ['stats', 'daily', 'capreport', 'live', 'tripv', 'audit', 'captains', 'trips', 'approvals', 'topups', 'resets', 'inbox'];
 const fld = (label, id, val, unit = '', type = 'number', step = 'any') => `<label for="${id}">${label}</label><div class="inp unit">${unit ? `<span class="u">${unit}</span>` : ''}<input id="${id}" type="${type}" step="${step}" value="${esc(val ?? '')}" dir="ltr"></div>`;
 const cntBadge = n => n ? `<i class="cnt">${n}</i>` : '';
@@ -39,8 +41,17 @@ const Admin = {
     if (this.map) this.mapTick();
     if (!force) { if (DB.data.rev === st.rev || !LIVE_PAGES.includes(st.page)) return; const a = document.activeElement; if (a && a.closest && a.closest('#acont') && /INPUT|TEXTAREA|SELECT/.test(a.tagName)) return; if (!$('#sheetM').hidden) return; }
     st.rev = DB.data.rev;
-    const sc = $('#acont').scrollTop; const fn = this['p_' + st.page]; $('#acont').innerHTML = fn ? fn.call(this) : '';
+    const sc = $('#acont').scrollTop; const fn = this['p_' + st.page]; $('#acont').innerHTML = (fn ? fn.call(this) : '') + this.oldNote();
     this.after && this.after(); this.after = null; if (!force) $('#acont').scrollTop = sc;
+  },
+  oldNote() {
+    if (typeof Cloud === 'undefined' || !Cloud.on || Cloud.oldLoaded || !OLD_PAGES.includes(this.st.page)) return '';
+    return `<div class="alert rest oldn">${ic('clock', 16)} معروض آخر 60 يوم من الرحلات والحركات بس، عشان نوفّر على الخطة المجانية. <button class="lnk" data-oldload>${this.st.oldBusy ? 'جاري التحميل…' : 'تحميل الأقدم'}</button></div>`;
+  },
+  async loadOld() {
+    const st = this.st; if (st.oldBusy) return; st.oldBusy = true; this.render(true);
+    const ok = await Cloud.loadOld(); st.oldBusy = false;
+    toast(ok ? 'تم تحميل كل الرحلات القديمة' : 'تعذّر التحميل، حاول مرة ثانية', ok ? 'ok' : 'bad'); this.render(true);
   },
   /* ---------- الإحصائيات ---------- */
   p_stats() {
@@ -416,7 +427,8 @@ const Admin = {
     if ((b = g('[data-wd]'))) { DB.tx(db => { const x = db.wheel.spins.find(y => y.id === b.dataset.wd); if (x) { x.status = 'delivered'; x.deliveredAt = now(); x.note = 'تم تسليم الجائزة'; notify(db, x.userId, 'تم تسليم جائزتك', x.prizeName); db.wheel.audit.unshift({ at: now(), act: 'deliver', name: x.prizeName, userId: x.userId, by: App.me().name }); } }); toast('تم تسجيل التسليم', 'ok'); return this.render(true); }
     if ((b = g('[data-crange]'))) { st.cRange = b.dataset.crange; return this.render(true); }
     if ((b = g('[data-capsel]'))) { st.capSel = b.dataset.capsel || null; return this.render(true); }
-    if ((b = g('[data-drange]'))) { st.dRange = b.dataset.drange; return this.render(true); }
+    if ((b = g('[data-oldload]'))) return this.loadOld();
+    if ((b = g('[data-drange]'))) { st.dRange = b.dataset.drange; if (['90', 'all'].includes(st.dRange) && typeof Cloud !== 'undefined' && Cloud.on && !Cloud.oldLoaded) this.loadOld(); return this.render(true); }
     if ((b = g('[data-chart]'))) { st.chart = b.dataset.chart; return this.render(true); }
     if ((b = g('[data-range]')) && !b.dataset.logf) { st.range = b.dataset.range; return this.render(true); }
     if ((b = g('[data-trf]'))) { st.trF = b.dataset.trf; st.trP = 0; return this.render(true); }

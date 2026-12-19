@@ -115,7 +115,7 @@ const U = id => DB.data.users.find(u => u.id === id);
 const byPhone = (p, role) => DB.data.users.find(u => u.phone === normPhone(p) && (!role || u.role === role));
 const S = () => DB.data.settings;
 const AUTO_N = () => Object.assign({ capRemind: true, capEvery: 15, riderMkt: true, mktTitle: 'BOB CAR 🚕', mktBody: 'بوب كار أوفر لجيبتك! اطلب مشوارك ووفر مع كل رحلة.', mktTimes: '18:00', mktTarget: 'all' }, S().autoN || {});
-const isOnline = u => u && u.role === 'captain' && u.status === 'active' && u.online && (u.bot ? !!(DB.data.settings.demoCaptains) : now() - (u.lastSeen || 0) < ((typeof Cloud !== 'undefined' && Cloud.on) ? 60000 : 20000));
+const isOnline = u => u && u.role === 'captain' && u.status === 'active' && u.online && (u.bot ? !!(DB.data.settings.demoCaptains) : now() - (u.lastSeen || 0) < ((typeof Cloud !== 'undefined' && Cloud.on) ? 150000 : 20000));
 // موقع الكابتن "مباشر" فقط إذا وصل من GPS خلال آخر دقيقة
 const locFresh = (at, ms = 60000) => !!at && now() - at < ms;
 // الكابتن بيشتغل بس إذا رصيده أكثر من صفر (والشحن عن طريق الإدارة)

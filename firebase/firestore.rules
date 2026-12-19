@@ -136,6 +136,17 @@ service cloud.firestore {
       allow delete: if isAdmin() || (signedIn() && resource.data.status == 'rejected');
     }
 
+    // موقع الكابتن المباشر: ملف صغير (الموقع والاتصال بس)، بيكتبه الكابتن نفسه
+    match /live/{id} {
+      allow read: if signedIn();
+      allow write: if isAdmin() || (owns(id) && request.resource.data.keys().hasOnly(['loc', 'locAt', 'lastSeen', 'online']));
+    }
+    // صور وثائق الكابتن: الإدارة وصاحب الحساب بس
+    match /capdocs/{id} {
+      allow read: if isAdmin() || owns(id);
+      allow write: if isAdmin() || (owns(id) && request.resource.data.keys().hasOnly(['docs']));
+    }
+
     // الرحلات: الراكب صاحب الرحلة، والكابتن تبعها، والإدارة.
     // نهاية الرحلة بس من كابتنها، والمبالغ لازم تكون منطقية، وبعد ما تنتهي ما حدا بيغيّر أرقامها إلا الإدارة.
     function FIN() { return ['status', 'fare', 'walletUsed', 'total', 'commission', 'commissionRate', 'captainNet', 'cashDue', 'settled', 'riderId', 'captainId', 'km']; }

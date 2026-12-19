@@ -8,7 +8,7 @@ const Cloud = (() => {
   const qs = new URLSearchParams(location.search);
   const C = {
     on: !!(cfg && cfg.projectId && window.firebase) && !qs.has('local') && (!navigator.webdriver || qs.has('cloud')),
-    user: null, synced: false, last: {}, at: {}, hold: {}, lid: 0, subs: [], applying: false, timer: null, pushing: false, again: false, acct: {},
+    user: null, synced: false, last: {}, at: {}, side: {}, ssent: {}, srv: {}, conf: new Set(), sideOk: null, old: false, liveOff: null, hold: {}, lid: 0, subs: [], applying: false, timer: null, pushing: false, again: false, acct: {},
   };
   if (!C.on) return { on: false, pre: () => false };
 
@@ -17,7 +17,18 @@ const Cloud = (() => {
   const ADMIN_ONLY = ['resets', 'audit'];
   // حقول بتتغير كثير (موقع الكابتن): بنرفعها كل فترة بدل كل ثانية، عشان نضل ضمن الحد المجاني
   const HOT = { users: ['loc', 'locAt', 'lastSeen'], trips: ['capLoc', 'capLocAt', 'kmDone', 'lastGps', 'capDemo', 'leg'] };
-  const HOT_MS = { users: 15000, trips: 3000 };
+  const HOT_MS = { users: 15000, trips: 5000 };
+  /* حقول الكابتن اللي بتتغير كثير أو حجمها كبير: بتنحفظ بجداول لحالها
+     live: الموقع بس (ملف صغير بيتابعه الركاب)، capdocs: صور الوثائق (للإدارة وصاحب الحساب بس) */
+  const SIDE = { live: ['loc', 'locAt', 'lastSeen', 'online'], capdocs: ['docs'] };
+  const SIDEF = ['loc', 'locAt', 'lastSeen', 'docs'];   // بتطلع من ملف الحساب الأساسي (online بيضل بالاثنين)
+  const sideOf = f => f === 'docs' ? 'capdocs' : 'live';
+  // الموقع: إذا الكابتن تحرك أكثر من 50 متر بنرفعه كل 15 ثانية، وإذا واقف كل دقيقة بس
+  const LIVE_MOVE_M = 50, LIVE_MOVE_MS = 15000, LIVE_IDLE_MS = 60000;
+  // الإدارة: بتتابع آخر 60 يوم من الرحلات والحركات المالية، والأقدم بينجاب لما تطلبه
+  const WIN = { trips: 'createdAt', tx: 'at' }, WIN_DAYS = 60;
+  const winFrom = () => { const d = new Date(); d.setHours(0, 0, 0, 0); return d.getTime() - WIN_DAYS * 864e5; };
+  const distM = (a, b) => { if (!a || !b) return 1e9; const k = Math.PI / 180, x = (b.lng - a.lng) * k * Math.cos((a.lat + b.lat) / 2 * k), y = (b.lat - a.lat) * k; return Math.sqrt(x * x + y * y) * 6371e3; };
   const MAIN_ADMIN = 'admin@bobcar.app';
   const J = '\u0001';
 
@@ -69,10 +80,63 @@ const Cloud = (() => {
         if (d[col][i].pass !== undefined) item.pass = d[col][i].pass;
         d[col][i] = item;
       } else d[col].unshift(item);
-      C.last[key] = remote;
+      if (col === 'users' && item.role === 'captain') mergeSide(item);
+      C.last[key] = remote; if (col === 'users') C.srv[key] = remote;
     }
     if (col !== 'users') d[col].sort((a, b) => (b.createdAt || b.at || 0) - (a.createdAt || a.at || 0));
     saveLocal();
+  }
+  /* بيانات الجداول الجانبية (الموقع والوثائق) بتنضاف لحساب الكابتن */
+  function mergeSide(u) {
+    const self = C.user && u.authUid === C.user.uid;
+    for (const side in SIDE) {
+      if (side === 'live' && self) continue; // موقعي أنا: النسخة المحلية أحدث
+      const sd = C.side[side + '/' + u.id]; if (!sd) continue;
+      if (side === 'live' && (u.locAt || 0) > (decV(sd.locAt) || 0)) continue; // نسخة أحدث وصلت من ملف الحساب (تطبيق قديم)
+      for (const f of SIDE[side]) if (f in sd && f !== 'online') u[f] = decV(sd[f]);
+    }
+  }
+  function applySide(side, changes) {
+    DB.reload(); const d = DB.data; let conf = false;
+    for (const ch of changes) {
+      if (ch.type === 'removed') continue; // طلع من الاستعلام (مثلاً صار غير متصل): بنخلي آخر بيانات
+      const key = side + '/' + ch.id; C.side[key] = ch.data; C.ssent[key] = { ...ch.data }; // آخر نسخة على السيرفر
+      if (!ch.pend && !C.conf.has(key)) { C.conf.add(key); conf = true; } // انحفظ فعلاً على السيرفر
+      const u = d.users.find(x => x.id === ch.id); if (u) mergeSide(u);
+    }
+    saveLocal(); if (conf) schedule();
+  }
+  function listenSide(side, q, onFirst) {
+    let first = true;
+    const off = q.onSnapshot({ includeMetadataChanges: true }, snap => {
+      if (C.sideOk !== false) C.sideOk = true;
+      const ch = snap.docChanges({ includeMetadataChanges: true }).map(c => ({ type: c.type, id: c.doc.id, data: c.doc.data(), pend: c.doc.metadata.hasPendingWrites }));
+      if (ch.length) { applySide(side, ch); refreshUI(); }
+      if (first) { first = false; onFirst && onFirst(); }
+    }, err => { console.warn('cloud side', side, err.code); if (err.code === 'permission-denied') C.sideOk = false; if (first) { first = false; onFirst && onFirst(); } });
+    C.subs.push(off); return off;
+  }
+  /* الراكب بيتابع مواقع الكباتن بس لما التطبيق قدامه (مش بالخلفية) */
+  function riderLive(on) {
+    if (on && !C.liveOff && C.user) C.liveOff = listenSide('live', fs.collection('live').where('online', '==', true));
+    else if (!on && C.liveOff) { try { C.liveOff(); } catch (e) { } C.subs = C.subs.filter(f => f !== C.liveOff); C.liveOff = null; }
+  }
+  document.addEventListener('visibilitychange', () => { const m = meUser(); if (C.synced && m && m.role === 'rider') riderLive(!document.hidden); });
+  /* هل قواعد السيرفر بتسمح بالجداول الجديدة؟ (قبل ما تتفعّل القواعد الجديدة بنضل على الطريقة القديمة) */
+  async function probeSide(me) {
+    try {
+      if (me.role === 'captain') { await fs.collection('live').doc(me.id).set({ online: !!me.online }, { merge: true }); C.sideOk = true; }
+      else if (me.role === 'admin') { await fs.collection('live').limit(1).get(); C.sideOk = true; }
+    } catch (e) { C.sideOk = false; console.warn('cloud side probe', e.code); }
+  }
+  /* الإدارة: تحميل الرحلات والحركات الأقدم من 60 يوم (مرة وحدة لما تطلبها) */
+  async function loadOld() {
+    if (C.old || !isAdminMe()) return true;
+    try {
+      const from = winFrom(), lid = ++C.lid;
+      for (const col in WIN) { const s = await fs.collection(col).where(WIN[col], '<', from).get(); applyDocs(col, s.docs.map(x => ({ type: 'added', id: x.id, data: x.data() })), lid); }
+      C.old = true; refreshUI(); return true;
+    } catch (e) { console.warn('cloud old', e.code); return false; }
   }
   function applyMeta(name, snap) {
     DB.reload(); const key = 'meta/' + name;
@@ -111,7 +175,13 @@ const Cloud = (() => {
     const me = meUser(); if (!me) { C.synced = true; return; }
     await ensureIds(me);
     const cols = [];
-    if (me.role === 'admin') COLS.filter(c => c !== 'users').forEach(c => cols.push(cb => listen(fs.collection(c), c, cb)));
+    await probeSide(me);
+    if (me.role === 'admin') {
+      const from = winFrom();
+      if (!C.old) DB.tx(db => { for (const col in WIN) db[col] = (db[col] || []).filter(x => (x[WIN[col]] || 0) >= from); }); // النسخة المحلية القديمة بتنجاب من السيرفر لما تنطلب
+      COLS.filter(c => c !== 'users').forEach(c => cols.push(cb => listen(WIN[c] && !C.old ? fs.collection(c).where(WIN[c], '>=', from) : fs.collection(c), c, cb)));
+      if (C.sideOk) for (const side in SIDE) cols.push(cb => listenSide(side, fs.collection(side), cb));
+    }
     else {
       const id = me.id;
       cols.push(cb => listen(fs.collection('trips').where(me.role === 'captain' ? 'captainId' : 'riderId', '==', id), 'trips', cb));
@@ -119,6 +189,8 @@ const Cloud = (() => {
       ['tx', 'inbox', 'topups'].forEach(c => cols.push(cb => listen(fs.collection(c).where('userId', '==', id), c, cb)));
       cols.push(cb => listen(fs.collection('notifs').where('target', 'in', ['all', id, me.role === 'captain' ? 'captains' : 'riders']), 'notifs', cb));
       ['promos', 'zones', 'bans'].forEach(c => cols.push(cb => listen(fs.collection(c), c, cb)));
+      if (me.role === 'captain' && C.sideOk) for (const side in SIDE) cols.push(cb => listenSide(side, fs.collection(side).where(firebase.firestore.FieldPath.documentId(), '==', id), cb));
+      if (me.role === 'rider' && !document.hidden) cols.push(cb => { riderLive(true); cb(); });
     }
     await waitAll(cols, 9000);
     C.synced = true; schedule();
@@ -141,8 +213,21 @@ const Cloud = (() => {
     });
   }
   /* كود دعوة: بنجيب صاحبه من جدول الأكواد */
-  async function refOwner(code) { try { const s = await fs.collection('refs').doc(String(code || '').trim().toUpperCase()).get(); return s.exists ? s.data() : null; } catch (e) { return null; } }
-  function stop() { C.subs.forEach(f => { try { f(); } catch (e) { } }); C.subs = []; C.hold = {}; fetched.clear();  if (window.Heat) Heat.ext = null; }
+  async function refOwner(code) {
+    const c = String(code || '').trim().toUpperCase(); if (!c) return null;
+    try { const s = await fs.collection('refs').doc(c).get(); return s.exists ? s.data() : null; }
+    catch (e) {
+      if (e.code !== 'permission-denied') return null;
+      // قواعد السيرفر القديمة (قبل جدول الأكواد): بندوّر على صاحب الكود بين الحسابات
+      try {
+        const own = x => x && x.status === 'active' && x.role !== 'admin' && ((x.refCode || (typeof refCodeOf === 'function' ? refCodeOf(x) : '')) === c);
+        let q = await fs.collection('users').where('refCode', '==', c).limit(1).get(), u = q.docs.map(d => dec(d.data())).find(own);
+        if (!u) { q = await fs.collection('users').where('status', '==', 'active').get(); u = q.docs.map(d => dec(d.data())).find(own); }
+        return u ? { userId: u.id, uid: u.authUid } : null;
+      } catch (e2) { return null; }
+    }
+  }
+  function stop() { C.subs.forEach(f => { try { f(); } catch (e) { } }); C.subs = []; C.hold = {}; C.liveOff = null; fetched.clear();  if (window.Heat) Heat.ext = null; }
 
   /* ---------- لو الإدارة غيّرت كلمة المرور أو أوقفت الحساب ---------- */
   function checkMe() {
@@ -219,6 +304,27 @@ const Cloud = (() => {
       if (!done) await Promise.all(part.map(one));
     }
   }
+  /* ملفات الكابتن الجانبية: الموقع (بحساب المسافة والوقت) والوثائق */
+  function sideJobs(it, e, t, jobs, setWait) {
+    const admin = isAdminMe();
+    for (const side in SIDE) {
+      if (side === 'live' && admin) continue; // الموقع بيكتبه الكابتن نفسه بس
+      const key = side + '/' + it.id, se = {};
+      SIDE[side].forEach(f => { if (e[f] !== undefined) se[f] = e[f]; });
+      if (!Object.keys(se).length) continue;
+      const sp = C.ssent[key];
+      const keys = Object.keys(se).filter(k => !same(se[k], (sp || {})[k]));
+      if (!keys.length) continue;
+      if (side === 'live' && sp && !keys.includes('online')) {
+        const moved = distM(decV(sp.loc), decV(se.loc)) > LIVE_MOVE_M;
+        const left = (C.at[key] || 0) + (moved ? LIVE_MOVE_MS : LIVE_IDLE_MS) - t;
+        if (left > 0) { setWait(Math.min(left, LIVE_MOVE_MS)); continue; }
+      }
+      const part = {}; keys.forEach(k => { part[k] = se[k]; });
+      C.ssent[key] = { ...(sp || {}), ...se }; C.at[key] = t;
+      jobs.push({ key, ref: fs.collection(side).doc(it.id), data: part, merge: true });
+    }
+  }
   /* ---------- رفع التعديلات المحلية للسيرفر ---------- */
   function schedule(ms = 250) { clearTimeout(C.timer); C.timer = setTimeout(push, ms); }
   async function push() {
@@ -235,11 +341,23 @@ const Cloud = (() => {
         for (const it of d[col] || []) {
           if (!it || !it.id || /\//.test(it.id) || typeof it.pass === 'string') continue;
           const key = col + '/' + it.id; seen.add(key);
-          const e = enc(it), prev = C.last[key];
+          if (!C.last[key] && WIN[col] && admin && !C.old && (it[WIN[col]] || 0) < winFrom()) continue; // قديم ومش محمّل: ما بنرفعه
+          let e = enc(it), prev = C.last[key];
+          const mineCap = col === 'users' && it.role === 'captain' && (admin || (C.user && it.authUid === C.user.uid));
+          if (col === 'users' && it.role === 'captain' && (C.sideOk || !mineCap)) { // الموقع والوثائق بجداول لحالها (وكابتن غيري: ما بنرفع موقعه أبداً)
+            const mine = mineCap;
+            if (mine) sideJobs(it, e, t, jobs, w => { wait = wait ? Math.min(wait, w) : w; });
+            e = { ...e }; SIDEF.forEach(f => delete e[f]);
+            // نشيل الحقل من ملف الحساب بس بعد ما يتأكد إنه انحفظ بالجدول الجديد (ما بيضيع شي)
+            if (prev) { prev = { ...prev }; SIDEF.forEach(f => { if (!(mine && C.conf.has(sideOf(f) + '/' + it.id))) delete prev[f]; }); }
+          }
           const keys = [...new Set([...Object.keys(e), ...Object.keys(prev || {})])].filter(k => !same(e[k], (prev || {})[k]));
+          // نقل صور الوثائق: بعد ما تنحفظ بجدولها، بنشيلها من ملف الحساب (اللي ممكن يشوفه أي حد مسجّل)
+          if (col === 'users' && it.role === 'captain' && C.sideOk && C.srv[key] && 'docs' in C.srv[key] && C.conf.has('capdocs/' + it.id) && (admin || (C.user && it.authUid === C.user.uid)) && !keys.includes('docs')) keys.push('docs');
           if (!keys.length) continue;
           if (prev && HOT[col] && keys.every(k => HOT[col].includes(k))) {
-            const left = (C.at[key] || 0) + HOT_MS[col] - t;
+            const idle = col === 'users' && prev.loc && e.loc && distM(decV(prev.loc), decV(e.loc)) <= LIVE_MOVE_M; // واقف: كل دقيقة بس
+            const left = (C.at[key] || 0) + (idle ? LIVE_IDLE_MS : HOT_MS[col]) - t;
             if (left > 0) { wait = wait ? Math.min(wait, left) : left; continue; }
           }
           const part = {}; keys.forEach(k => { part[k] = e[k] === undefined ? FV.delete() : e[k]; });
@@ -284,6 +402,8 @@ const Cloud = (() => {
     on: true,
     get user() { return C.user; },
     get synced() { return C.synced; },
+    get oldLoaded() { return C.old; },
+    loadOld,
     pre: () => !C.user, // قبل تسجيل الدخول ما منقدر نقرأ بيانات المستخدمين
     idle: async () => { for (let k = 0; k < 40 && (C.pushing || Object.keys(C.acct).length || DB.data.users.some(u => typeof u.pass === 'string')); k++) { if (!C.pushing) await push(); else await new Promise(r => setTimeout(r, 150)); } },
     async exists(role, phone) { try { return (await fs.collection('logins').doc(loginId(role, phone)).get()).exists; } catch (e) { return false; } },
