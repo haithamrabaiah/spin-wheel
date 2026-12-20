@@ -74,7 +74,7 @@ const Captain = {
     if (t.status === 'completed') return `<div class="ph center"><div class="okc sm">${ic('check', 30, 2.6)}</div><h3>تم إنهاء الرحلة</h3><small class="mute">اجمع من الراكب نقداً</small><div class="price num">${JOD(cashOf(t.fare))}</div><button class="btn lime" data-a="seen">تم</button></div>`;
     if (t.status === 'cancelled') return `<div class="ph center"><div class="okc sm bad">${ic('x', 30, 2.6)}</div><h3>ألغى ${t.cancelledBy === 'rider' ? 'الراكب' : 'النظام'} الرحلة</h3>${t.fare?.cancelFee ? `<p class="mute">تمت إضافة تعويض إلغاء إلى محفظتك.</p>` : ''}<button class="btn lime" data-a="seen">حسناً</button></div>`;
     const target = t.status === 'ongoing' ? (t.to || t.autoTo) : t.from;
-    const title = { ongoing: t.to ? 'في الطريق إلى الوجهة' : 'رحلة بدون وجهة • العداد يعمل' }[t.status];
+    const title = '';
     const lbl = { accepted: 'وصلت', arrived: 'ابدأ الرحلة', ongoing: 'إنهاء الرحلة' }[t.status];
     return `<div class="ph"><div class="row between"><div class="row gap"><div class="av lg">${esc((r?.name || '?')[0])}</div><div><b class="nm">${esc(r?.name || '')}</b><div class="mute num" id="lvk"></div></div></div><div class="row gap"><button class="icbtn round lime-t" data-a="call" aria-label="اتصال">${ic('phone', 22)}</button><button class="icbtn round" data-a="chat" aria-label="محادثة">${ic('msg', 22)}</button></div></div>
     ${title ? `<div class="status">${title}</div>` : ''}${Extras.prefsView(t.prefs)}
