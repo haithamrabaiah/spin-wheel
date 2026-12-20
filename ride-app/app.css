@@ -616,3 +616,4 @@ img.nb-ic{width:22px;height:22px;border-radius:6px;display:block;border:0}
 .onsw.wait .onsw-k i{inset-inline-start:34px}
 @media(max-width:600px){.tbl.daily th,.tbl.daily td{padding:10px 5px;font-size:12.5px}.tbl.daily td:first-child{white-space:normal;min-width:96px}.tbl.daily .hm{display:none}}
 .alert.oldn{margin:16px 0 4px}.alert.oldn .lnk{font-weight:700;color:inherit;text-decoration:underline}
+.tcount{margin:12px 2px 10px;font-size:17px;font-weight:700;color:var(--ink);text-align:left}
