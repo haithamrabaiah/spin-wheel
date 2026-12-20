@@ -81,7 +81,7 @@ const Captain = {
     <div class="card row between"><span class="row gap">${ic('pin', 20)} <span class="ell">${t.status === 'ongoing' ? (t.to ? esc(t.to.name) : 'يحدد الراكب مكان النزول') : esc(t.from.name)}</span></span><b class="num lime-t" id="lv"></b></div>
     ${target ? `<a class="btn ghost" href="${gmapsLink(target)}" target="_blank" rel="noopener">${ic('nav', 18)} افتح في خرائط Google</a>` : ''}
     <div id="swipe" data-label="${lbl}"></div>
-    ${t.status !== 'ongoing' ? `<button class="lnk red-t center-b" data-a="cancel">إلغاء الرحلة (رسوم ${JOD(S().captainCancelFee)})</button>` : ''}</div>`;
+    ${t.status !== 'ongoing' ? `<button class="lnk red-t center-b" data-a="cancel">إلغاء الرحلة</button>` : ''}</div>`;
   },
   live(t, o, me) {
     if (o) { const left = Math.max(0, Math.ceil((o.offer.exp - now()) / 1000)), tot = 20; const cd = $('#cd'); if (cd) cd.textContent = left; const ring = $('#ring'); if (ring) ring.style.setProperty('--p', left / tot); }
@@ -165,7 +165,7 @@ const Captain = {
       locate: () => { this.map.hold = 0; this.map.fk = null; this.render(true); },
       accept: () => { DB.tx(db => { const tr = db.trips.find(x => x.id === o.id); if (tr.status !== 'searching' || tr.offer?.cid !== me.id) return; Engine.acceptIn(db, tr, db.users.find(u => u.id === me.id)); }); this.render(true); },
       reject: () => { DB.tx(db => { const tr = db.trips.find(x => x.id === o.id); if (tr.offer) tr.offer.exp = 0; }); this.render(true); },
-      cancel: async () => { if (await ask('إلغاء الرحلة؟', `سيتم خصم ${JOD(S().captainCancelFee)} من محفظتك كرسوم إلغاء.`, 'إلغاء الرحلة', true)) { DB.tx(db => Engine.cancelIn(db, db.trips.find(x => x.id === t.id), 'captain')); this.render(true); } },
+      cancel: async () => { if (await ask('إلغاء الرحلة؟', 'قد يترتب عليك رسوم إلغاء.', 'إلغاء الرحلة', true)) { DB.tx(db => Engine.cancelIn(db, db.trips.find(x => x.id === t.id), 'captain')); this.render(true); } },
       seen: () => { DB.tx(db => { db.trips.find(x => x.id === t.id).capSeen = true; }); this.render(true); },
       call: () => callInfo(U(t.riderId)), chat: () => chat(t, 'captain'),
       goSettings: () => { this.st.tab = 'settings'; $$('.tabbar button').forEach(b => b.classList.remove('on')); this.render(true); },
